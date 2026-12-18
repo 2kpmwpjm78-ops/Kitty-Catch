@@ -1,0 +1,1680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="A cartoon cat-and-mouse chase game for kids. Steer a kitty around cozy rooms to catch a sneaky mouse, with pounces, sneaking, bouncing yarn thrown by a witch, cheese, fish bowl, magic potion and stamina apple power-ups, timed levels, dress-up outfits and a top-5 leaderboard. Bright, friendly arcade style.">
+<style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<title>Kitty Catch</title>
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+<style>
+/* Layout: one centered play card — big friendly title, score chips, the rug-floor game board, simple controls below */
+:root {
+  --bg: #1f3b4d;        /* deep evening-blue living room wall */
+  --panel: #2b5068;
+  --ink: #fff8ec;
+  --ink-soft: #c9dbe6;
+  --accent: #ffb547;    /* marmalade cat orange */
+  --pink: #ff8fb1;
+  --display: "Baloo 2", "Comic Sans MS", "Trebuchet MS", system-ui, sans-serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--display);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 16px;
+  box-sizing: border-box;
+}
+.wrap { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+h1 { margin: 0; font-size: clamp(2rem, 7vw, 3rem); font-weight: 800; line-height: 1; letter-spacing: .01em; text-wrap: balance; }
+h1 span { color: var(--accent); }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { background: var(--panel); border-radius: 999px; padding: 4px 16px; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.chip b { color: var(--accent); }
+.board { position: relative; width: 100%; aspect-ratio: 4 / 3; max-width: 100%; border-radius: 22px; overflow: hidden; touch-action: none; box-shadow: 0 10px 0 #142836; }
+canvas { display: block; width: 100%; height: 100%; cursor: none; }
+.overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(20, 40, 54, .72); text-align: center; padding: 16px; }
+.overlay p { margin: 0; font-size: clamp(1.1rem, 3.5vw, 1.5rem); max-width: 30ch; line-height: 1.3; }
+button {
+  font-family: var(--display); font-weight: 800; font-size: 1.4rem;
+  background: var(--accent); color: #3a2200; border: 0; border-radius: 999px;
+  padding: 10px 30px; cursor: pointer; box-shadow: 0 5px 0 #c27c12;
+}
+button:active { transform: translateY(3px); box-shadow: 0 2px 0 #c27c12; }
+button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; color: var(--ink-soft); font-size: 1.05rem; }
+.speed { display: flex; gap: 6px; }
+.speed button { font-size: 1.05rem; padding: 6px 18px; background: var(--panel); color: var(--ink); box-shadow: 0 4px 0 #142836; }
+.speed button[aria-pressed="true"] { background: var(--pink); color: #4a0f24; box-shadow: 0 4px 0 #c45679; }
+.overlay[hidden] { display: none; }
+.overlay { justify-content: flex-start; overflow-y: auto; }
+/* centred when it fits, starts at the top (and scrolls) when it doesn't */
+.overlay > :first-child { margin-top: auto; }
+.overlay > :last-child { margin-bottom: auto; }
+@media (max-width: 560px) { .overlay { gap: 6px; padding: 12px; } .overlay p { font-size: .9rem; line-height: 1.2; } .overlay .big { font-size: 2rem; } .overlay button { font-size: 1.2rem; padding: 8px 26px; } }
+.chip.warn { background: #e0524f; animation: tick 1s infinite; }
+.chip.warn b { color: #fff; }
+@keyframes tick { 50% { transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .chip.warn { animation: none; } }
+.btnrow { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.btnrow .ghost { background: var(--panel); color: var(--ink); box-shadow: 0 5px 0 #142836; }
+.overlay.end { justify-content: safe center; overflow-y: auto; background: rgba(20, 40, 54, .9); }
+.endgrid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; width: min(100%, 640px); text-align: left; }
+@media (max-width: 560px) { .endgrid { grid-template-columns: 1fr; } }
+.lb { background: var(--panel); border-radius: 16px; padding: 12px 16px; min-width: 0; }
+.lb h2 { margin: 0 0 6px; font-size: 1.3rem; color: var(--accent); }
+.lb ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.lb li { display: grid; grid-template-columns: 2ch 1fr auto; gap: 8px; align-items: baseline; padding: 3px 8px; border-radius: 10px; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.lb li .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb li .rd { color: var(--ink-soft); font-size: .85rem; }
+.lb li.me { background: var(--accent); color: #3a2200; }
+.lb li.me .rd { color: #6b4200; }
+.lb .note { margin: 6px 0 0; font-size: 1rem; color: var(--ink-soft); }
+.lb .empty { color: var(--ink-soft); font-size: 1rem; }
+.endside { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.endside label { font-size: 1.05rem; color: var(--ink-soft); }
+.endside input { font-family: var(--display); font-size: 1.3rem; padding: 6px 12px; border-radius: 12px; border: 3px solid var(--panel); background: var(--ink); color: #1f3b4d; width: 100%; box-sizing: border-box; }
+.endside input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.endside .row { display: flex; gap: 10px; }
+.endside .row button { flex: 1; font-size: 1.1rem; padding: 8px 10px; background: var(--panel); color: var(--ink); box-shadow: 0 4px 0 #142836; }
+#contBtn { font-size: 1.25rem; padding: 10px 16px; }
+.overlay .big { font-size: clamp(2rem, 8vw, 3.2rem); font-weight: 800; color: var(--accent); line-height: 1; }
+.chip.level { background: var(--pink); color: #4a0f24; }
+.chip.level b { color: #4a0f24; }
+.pounce-row { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+#sneakBtn { font-size: 1.6rem; padding: 12px 36px; background: var(--panel); color: var(--ink); box-shadow: 0 5px 0 #142836; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#sneakBtn.held { background: #7d6bd6; box-shadow: 0 2px 0 #4b3d99; transform: translateY(3px); }
+#pounceBtn { font-size: 1.6rem; padding: 12px 44px; transition: opacity .15s; }
+#pounceBtn.resting { opacity: .45; }
+@media (prefers-reduced-motion: reduce) { button:active { transform: none; } }
+/* title screen */
+.title { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.title canvas { width: 100%; height: auto; aspect-ratio: 800 / 260; max-width: 100%; border-radius: 22px; box-shadow: 0 10px 0 #142836; cursor: default; }
+.logo { margin: 8px 0 0; font-size: clamp(3.2rem, 14vw, 6.5rem); font-weight: 800; line-height: .9; letter-spacing: .01em; text-shadow: 0 6px 0 #142836; }
+.logo span { color: var(--accent); }
+.tagline { margin: 0; font-size: clamp(1.1rem, 3.6vw, 1.45rem); color: var(--ink-soft); max-width: 34ch; text-wrap: balance; }
+#titleStart { font-size: clamp(1.6rem, 5vw, 2.1rem); padding: 12px 56px; }
+.title .lb { width: min(100%, 420px); box-sizing: border-box; text-align: left; }
+.lb li.empty { display: block; }
+.title-btns { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; align-items: center; }
+.ghost-btn { background: var(--panel); color: var(--ink); box-shadow: 0 5px 0 #142836; font-size: 1.25rem; }
+/* dress-up closet */
+.closet { max-width: 820px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 24px; align-items: start; }
+.closet h2 { grid-column: 1 / -1; margin: 0; font-size: clamp(2rem, 7vw, 3rem); line-height: 1; text-align: center; text-wrap: balance; }
+.closet h2 span { color: var(--accent); }
+.closet canvas { width: 100%; height: auto; aspect-ratio: 320 / 260; max-width: 100%; border-radius: 22px; box-shadow: 0 10px 0 #142836; cursor: default; }
+.closet .opts { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.opt h3 { margin: 0 0 6px; font-size: 1.15rem; color: var(--ink-soft); font-weight: 700; letter-spacing: .03em; }
+.swatches, .pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatches { gap: 6px; }
+.swatches button { width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 3px solid transparent; box-shadow: 0 4px 0 #142836; }
+.swatches button[aria-pressed="true"] { border-color: var(--ink); outline: 3px solid var(--accent); outline-offset: 2px; }
+.pick button { font-size: 1.05rem; padding: 6px 14px; background: var(--panel); color: var(--ink); box-shadow: 0 4px 0 #142836; }
+.pick button[aria-pressed="true"] { background: var(--pink); color: #4a0f24; box-shadow: 0 4px 0 #c45679; }
+#closetDone { align-self: flex-start; margin-top: 4px; }
+@media (max-width: 600px) { .closet { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<section class="title" id="titleScreen">
+  <canvas id="titleCv" width="800" height="260" aria-label="The kitty chasing a mouse across the floor"></canvas>
+  <h1 class="logo">Kitty <span>Catch</span></h1>
+  <p class="tagline">Sneak, pounce and swat yarn to catch the sneakiest mice in the house!</p>
+  <div class="title-btns">
+    <button id="titleStart">▶ Start</button>
+    <button id="dressBtn" class="ghost-btn">🎨 Dress up your kitty</button>
+  </div>
+  <div class="lb">
+    <h2>🏆 Top 5 Kitties</h2>
+    <ol id="titleLb"></ol>
+  </div>
+</section>
+
+<section class="closet" id="closet" hidden>
+  <h2>Dress up your <span>kitty</span></h2>
+  <canvas id="closetCv" width="320" height="260" aria-label="Preview of your kitty"></canvas>
+  <div class="opts">
+    <div class="opt"><h3>Fur color</h3><div class="swatches" id="furOpts" role="group" aria-label="Fur color"></div></div>
+    <div class="opt"><h3>Pattern</h3><div class="pick" id="patOpts" role="group" aria-label="Pattern"></div></div>
+    <div class="opt"><h3>Outfit</h3><div class="pick" id="outfitOpts" role="group" aria-label="Outfit"></div></div>
+    <div class="opt"><h3>Accessory</h3><div class="pick" id="accOpts" role="group" aria-label="Accessory"></div></div>
+    <button id="closetDone">Done!</button>
+  </div>
+</section>
+
+<div class="wrap" id="gameWrap" hidden>
+  <header>
+    <h1>Kitty <span>Catch</span></h1>
+    <div class="chips">
+      <div class="chip level">Level <b id="level">1</b></div>
+      <div class="chip">🐭 <b id="caught">0 / 3</b></div>
+      <div class="chip" id="timerChip">⏱ <b id="timer">1:00</b></div>
+      <div class="chip">Points: <b id="score">0</b></div>
+      <div class="chip">⭐ Best: <b id="best">0</b></div>
+    </div>
+  </header>
+
+  <div class="board" id="board">
+    <canvas id="game" width="800" height="600" aria-label="Game board: a cat chasing a mouse on a rug"></canvas>
+    <div class="overlay" id="startScreen">
+      <p>Help the kitty catch sneaky mice and beat all 5 levels! You get 1 minute per level. Watch out for yarn 🧶 and grab the 🧀 before the mouse eats it!</p>
+      <p>Move your finger or mouse on the rug, or use the arrow keys.</p>
+      <p>Click, press Space, or tap <b>Pounce!</b> to leap. A pounce catch is worth 3!</p>
+      <p>Hold Shift or <b>Sneak</b> to tiptoe while the mouse naps. If it peeks 👀, freeze!</p>
+      <button id="startBtn">Play!</button>
+    </div>
+    <div class="overlay" id="levelScreen" hidden>
+      <p class="big" id="levelTitle">Level 2!</p>
+      <p id="levelMsg"></p>
+      <button id="nextBtn">Next level!</button>
+    </div>
+    <div class="overlay" id="retryScreen" hidden>
+      <p class="big">Time's up! ⏱</p>
+      <p id="retryMsg">The mouse ran into its hole.</p>
+      <div class="btnrow">
+        <button id="retryBtn">Try again</button>
+        <button id="quitBtn" class="ghost">End run</button>
+      </div>
+    </div>
+    <div class="overlay end" id="endScreen" hidden>
+      <p class="big" id="endTitle">Round 1 done! 🏆</p>
+      <p id="endMsg"></p>
+      <div class="endgrid">
+        <div class="lb">
+          <h2>🏆 Top 5 Kitties</h2>
+          <ol id="lbList"></ol>
+          <p class="note" id="lbNote"></p>
+        </div>
+        <div class="endside">
+          <label for="playerName">Your name for the leaderboard</label>
+          <input id="playerName" maxlength="12" autocomplete="off" placeholder="Type your name">
+          <button id="contBtn">Keep going (harder!)</button>
+          <div class="row">
+            <button id="restartBtn">Restart</button>
+            <button id="endRunBtn">End run</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pounce-row">
+    <button id="sneakBtn">🤫 Sneak</button>
+    <button id="pounceBtn">🐾 Pounce!</button>
+  </div>
+
+  <div class="controls">
+    <span>How fast is the mouse?</span>
+    <div class="speed" role="group" aria-label="Mouse speed">
+      <button id="slowBtn" aria-pressed="true">Slow</button>
+      <button id="medBtn" aria-pressed="false">Zippy</button>
+      <button id="fastBtn" aria-pressed="false">Super fast</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const W = 800, H = 600;
+  const canvas = document.getElementById('game');
+  let ctx = canvas.getContext('2d');   // swapped to the title canvas while the title screen draws
+  const scoreEl = document.getElementById('score');
+  const bestEl = document.getElementById('best');
+  const startScreen = document.getElementById('startScreen');
+
+  const speeds = { slow: 2.0, med: 2.9, fast: 3.7 };
+  let mouseBase = speeds.slow;
+  let running = false;
+  let score = 0, best = 0;
+
+  // ---------- levels ----------
+  // need: mice to catch. speed: extra mouse speed. The mouse also peeks more often each level.
+  const LEVELS = [
+    { name: 'Cozy Rug',   need: 3, speed: 0,    planks: true,  floor: '#c98b52', rug: ['#5aa3a8','#f2e6c9','#e86a6a','#f2e6c9','#5aa3a8','#f2e6c9','#ffb547'] },
+    { name: 'Kitchen', tip: 'Pounce up onto the table and catch the mouse from there for double points!',    need: 4, speed: 0.35, planks: true,  floor: '#d9c7a3', rug: ['#6b8f4e','#fff3d6','#e0a03a','#fff3d6','#6b8f4e','#fff3d6','#d9534f'] },
+    { name: 'Garden',     need: 5, speed: 0.7,  planks: false, floor: '#6aa84f', rug: ['#c0392b','#fdfdfd','#c0392b','#fdfdfd','#c0392b','#fdfdfd','#c0392b'] },
+    { name: 'Attic', dark: true,      need: 6, speed: 1.05, planks: true,  floor: '#8a6a4f', rug: ['#5b4a8a','#e6dcc8','#a35d8a','#e6dcc8','#5b4a8a','#e6dcc8','#f2c14e'] },
+    { name: 'Moon Base', dark: true,  need: 7, speed: 1.4,  planks: false, stars: true, floor: '#232842', rug: ['#9aa0ad','#b8bdc8','#8a909c','#c6cad3','#9aa0ad','#d8dbe2','#eef0f4'] },
+  ];
+  // yarn per level: how often the human throws (frames), most balls at once, how fast they fly
+  const YARN = [
+    { every: 420, max: 1, speed: 3.5 },
+    { every: 360, max: 1, speed: 4.0 },
+    { every: 300, max: 2, speed: 4.5 },
+    { every: 260, max: 2, speed: 5.0 },
+    { every: 220, max: 3, speed: 5.5 },
+  ];
+  const YARN_COLORS = [['#ff8fb1', '#d4527a'], ['#8fe3ff', '#3fa3c9'], ['#b6f28f', '#6aae3f'], ['#c9a2ff', '#8a5fd1'], ['#fff27a', '#d1b52a']];
+  const DISTRACT_TIME = 60;   // about one second
+
+  // Furniture per room. The kitty has to go around it, yarn bounces off it,
+  // and the mouse can squeeze underneath. Pieces stay thin (44px or less)
+  // so the kitty can always reach a mouse hiding under one.
+  // deco: true pieces are only drawn (a tabletop), nothing bumps into them.
+  const FURNITURE = [
+    [ // Cozy Rug (living room)
+      { x: 300, y: 140, w: 200, h: 40, kind: 'couch' },
+      { x: 118, y: 400, w: 44, h: 90, kind: 'chair' },
+      { x: 620, y: 430, r: 20, kind: 'lamp' },
+    ],
+    [ // Kitchen
+      { x: 310, y: 222, w: 180, h: 156, kind: 'tabletop', deco: true },
+      { x: 330, y: 240, r: 12, kind: 'leg' }, { x: 470, y: 240, r: 12, kind: 'leg' },
+      { x: 330, y: 360, r: 12, kind: 'leg' }, { x: 470, y: 360, r: 12, kind: 'leg' },
+      { x: 590, y: 180, r: 20, kind: 'stool' }, { x: 210, y: 460, r: 20, kind: 'stool' },
+    ],
+    [ // Garden
+      { x: 260, y: 170, r: 22, kind: 'pot' }, { x: 560, y: 160, r: 22, kind: 'pot' },
+      { x: 620, y: 440, r: 22, kind: 'pot' }, { x: 300, y: 450, r: 22, kind: 'pot' },
+      { x: 420, y: 300, r: 22, kind: 'pot' },
+    ],
+    [ // Attic
+      { x: 480, y: 130, w: 44, h: 110, kind: 'box' },
+      { x: 150, y: 430, w: 130, h: 44, kind: 'box' },
+      { x: 560, y: 380, w: 120, h: 44, kind: 'box' },
+      { x: 330, y: 260, w: 44, h: 44, kind: 'box' },
+    ],
+    [ // Moon Base
+      { x: 300, y: 180, r: 22, kind: 'rock' }, { x: 520, y: 200, r: 22, kind: 'rock' },
+      { x: 450, y: 420, r: 22, kind: 'rock' }, { x: 250, y: 440, r: 22, kind: 'rock' },
+      { x: 640, y: 320, r: 22, kind: 'rock' }, { x: 400, y: 300, r: 16, kind: 'rock' },
+    ],
+  ];
+
+  // If a circle (px, py, radius R) overlaps a piece of furniture, return where
+  // to move it so it just touches the piece, plus the push direction (nx, ny).
+  function pushOut(px, py, R, o) {
+    if (o.r) {
+      const dx = px - o.x, dy = py - o.y, d = Math.hypot(dx, dy), m = o.r + R;
+      if (d >= m) return null;
+      const nx = d ? dx / d : 1, ny = d ? dy / d : 0;
+      return { x: o.x + nx * m, y: o.y + ny * m, nx, ny };
+    }
+    const cx = Math.max(o.x, Math.min(o.x + o.w, px)), cy = Math.max(o.y, Math.min(o.y + o.h, py));
+    const dx = px - cx, dy = py - cy, d = Math.hypot(dx, dy);
+    if (d >= R) return null;
+    if (d > 0) { const nx = dx / d, ny = dy / d; return { x: cx + nx * R, y: cy + ny * R, nx, ny }; }
+    // centre is inside the box: leave through the nearest side
+    const l = px - o.x, r = o.x + o.w - px, t = py - o.y, b = o.y + o.h - py, m = Math.min(l, r, t, b);
+    if (m === l) return { x: o.x - R, y: py, nx: -1, ny: 0 };
+    if (m === r) return { x: o.x + o.w + R, y: py, nx: 1, ny: 0 };
+    if (m === t) return { x: px, y: o.y - R, nx: 0, ny: -1 };
+    return { x: px, y: o.y + o.h + R, nx: 0, ny: 1 };
+  }
+  const solid = () => FURNITURE[level].filter(o => !o.deco);
+  // the kitchen table: the kitty can pounce up onto it
+  const tableHere = () => FURNITURE[level].find(o => o.kind === 'tabletop');
+  const inRect = (x, y, o, pad) => x > o.x - pad && x < o.x + o.w + pad && y > o.y - pad && y < o.y + o.h + pad;
+  let yarns = [], hand = null, throwTimer = 250;
+  // cheese snacks: the mouse wants them (speed boost), the kitty can snatch them first (bonus points)
+  const CHEESE_LIFE = 720, BOOST_TIME = 300;   // cheese lasts ~12 s, a boost ~5 s
+  let cheeses = [], cheeseTimer = 300;
+  // fish bowls: whoever grabs one (kitty or mouse) gets a speed boost
+  const FISH_LIFE = 600, CAT_BOOST = 300;   // a bowl lasts ~10 s, the kitty's boost ~5 s
+  let fishbowls = [], fishTimer = 600;
+  // magic potions: the witch tosses one in now and then. If the kitty grabs it the mouse
+  // goes slow-motion for a while; if the mouse touches it first, it does nothing.
+  const POTION_LIFE = 660, SLOW_TIME = 330;   // a potion lasts ~11 s, the slow spell ~5.5 s
+  let potions = [], potionTimer = 720;
+  // stamina apples: rare and extra strong. Only the kitty can eat one: she speeds up
+  // AND the mouse slows down. The mouse doesn't eat apples.
+  const APPLE_LIFE = 480;   // an apple lasts ~8 s
+  let apples = [], appleTimer = 1200;
+  let level = 0, caught = 0;
+  let round = 1, runId = '';
+
+  // ---------- level timer ----------
+  const LEVEL_TIME = 60;               // seconds per level
+  const HOLE = { x: W - 110, y: 0 };   // the mouse hole in the top wall
+  let timeLeft = LEVEL_TIME, shownSec = -1, escaping = false, escapeT = 0, levelStartScore = 0;
+  const timerEl = document.getElementById('timer');
+  const timerChip = document.getElementById('timerChip');
+  const retryScreen = document.getElementById('retryScreen');
+  function updateTimer() {
+    const s = Math.max(0, Math.ceil(timeLeft));
+    if (s === shownSec) return;
+    shownSec = s;
+    timerEl.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    timerChip.classList.toggle('warn', s <= 10);
+  }
+  function timeUp() {
+    running = false; setSneak(false);
+    escaping = true; escapeT = 0;
+    mouse.stun = 0; mouse.alert = 0; mouse.dozing = false;
+    cheer = { text: "Time's up!", t: 100 };
+  }
+  function updateEscape(dt) {
+    // the mouse scurries back to its hole
+    if (!mouse.hidden) {
+      const tx = HOLE.x - mouse.x, ty = HOLE.y + 20 - mouse.y, d = Math.hypot(tx, ty);
+      const sp = 7 * dt;
+      if (d <= sp + 2) { mouse.hidden = true; }
+      else { mouse.x += tx / d * sp; mouse.y += ty / d * sp; mouse.dir = tx > 0 ? 1 : -1; mouse.step += 0.9 * dt; }
+    } else {
+      escapeT += dt;
+      if (escapeT > 45) { escaping = false; showRetry(); }
+    }
+    particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 0.08 * dt; p.life -= dt; });
+    particles = particles.filter(p => p.life > 0);
+  }
+  function showRetry() {
+    const need = LEVELS[level].need;
+    document.getElementById('retryMsg').textContent =
+      `The mouse ran into its hole! You caught ${caught} of ${need} mice on Level ${level + 1}.`;
+    retryScreen.hidden = false;
+    document.getElementById('retryBtn').focus();
+  }
+  document.getElementById('retryBtn').onclick = () => { score = levelStartScore; beginLevel(); };
+  document.getElementById('quitBtn').onclick = () => {
+    saveRun();
+    retryScreen.hidden = true;
+    showTitle();
+  };   // a "run" can go through the 5 levels many times; each round is harder
+  const levelEl = document.getElementById('level');
+  const caughtEl = document.getElementById('caught');
+  const levelScreen = document.getElementById('levelScreen');
+  const nextBtn = document.getElementById('nextBtn');
+  function updateHud() {
+    levelEl.textContent = round > 1 ? `${level + 1} · Round ${round}` : level + 1;
+    caughtEl.textContent = caught + ' / ' + LEVELS[level].need;
+    scoreEl.textContent = score;
+  }
+  try { best = +localStorage.getItem('kittyBest') || 0; } catch (e) {}
+  bestEl.textContent = best;
+
+  const cat = { x: 200, y: 300, dir: 1, step: 0, lastDx: 1, lastDy: 0, pounce: 0, cool: 0, pdx: 0, pdy: 0, distract: 0, immune: 0, iframes: 0 };
+  const IFRAME_EXTRA = 12;   // invincible for the whole leap plus a short moment after landing
+  const pounceBtn = document.getElementById('pounceBtn');
+  const POUNCE_TIME = 16, POUNCE_COOL = 45;
+
+  // sneaking: hold Shift (keyboard) or press and hold the Sneak button (touch)
+  const sneakBtn = document.getElementById('sneakBtn');
+  let sneakHeld = false;
+  const isSneaking = () => running && (keys.Shift || sneakHeld) && cat.pounce <= 0 && !(cat.distract > 0);
+  function setSneak(on) { sneakHeld = on; sneakBtn.classList.toggle('held', on); }
+  sneakBtn.addEventListener('pointerdown', e => { e.preventDefault(); sneakBtn.setPointerCapture(e.pointerId); setSneak(true); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => sneakBtn.addEventListener(t, () => setSneak(false)));
+  sneakBtn.addEventListener('contextmenu', e => e.preventDefault());
+  addEventListener('blur', () => { setSneak(false); for (const k in keys) keys[k] = false; });
+
+  function pounce() {
+    if (!running || cat.pounce > 0 || cat.cool > 0 || cat.distract > 0) return;
+    let dx = cat.lastDx, dy = cat.lastDy;
+    if (target) {
+      const tx = target.x - cat.x, ty = target.y - cat.y, d = Math.hypot(tx, ty);
+      if (d > 10) { dx = tx / d; dy = ty / d; }
+    }
+    cat.pdx = dx; cat.pdy = dy;
+    if (dx) cat.dir = dx > 0 ? 1 : -1;
+    cat.fromTable = !!cat.onTable; cat.onTable = false;   // leaping (maybe off the table)
+    cat.pounce = POUNCE_TIME;
+    cat.iframes = POUNCE_TIME + IFRAME_EXTRA;
+    cat.cool = POUNCE_TIME + POUNCE_COOL;
+    pounceBtn.classList.add('resting');
+  }
+  const mouse = { x: 600, y: 300, vx: 0, vy: 0, dir: -1, step: 0, wander: Math.random() * 6.28 };
+  let target = null;
+  const keys = {};
+  let particles = [];
+  let cheer = { text: '', t: 0 };
+  const cheers = ['Got it!', 'Yay!', 'Great job!', 'Pounce!', 'Meow-velous!', 'So fast!'];
+
+  // ---------- input ----------
+  function toGame(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+  }
+  canvas.addEventListener('pointerdown', e => {
+    target = toGame(e);
+    if (e.pointerType === 'mouse') pounce();          // computer mouse: click = pounce
+    else canvas.setPointerCapture(e.pointerId);       // finger: tap/drag = move
+  });
+  canvas.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) target = toGame(e); });
+  pounceBtn.addEventListener('click', pounce);
+  addEventListener('keydown', e => {
+    if (e.code === 'Space' && running) { e.preventDefault(); pounce(); return; }
+    if (e.key === 'Shift') { keys.Shift = true; return; }
+    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) { keys[e.key] = true; target = null; if (running) e.preventDefault(); }
+  });
+  addEventListener('keyup', e => { keys[e.key] = false; });
+
+  function setSpeed(name, btn) {
+    mouseBase = speeds[name];
+    document.querySelectorAll('.speed button').forEach(b => b.setAttribute('aria-pressed', b === btn));
+  }
+  document.getElementById('slowBtn').onclick = e => setSpeed('slow', e.currentTarget);
+  document.getElementById('medBtn').onclick = e => setSpeed('med', e.currentTarget);
+  document.getElementById('fastBtn').onclick = e => setSpeed('fast', e.currentTarget);
+
+  function beginLevel() {
+    caught = 0; updateHud();
+    startScreen.hidden = true; levelScreen.hidden = true; retryScreen.hidden = true;
+    timeLeft = LEVEL_TIME; shownSec = -1; updateTimer();
+    escaping = false; mouse.hidden = false; levelStartScore = score;
+    cat.x = 200; cat.y = 300; target = null;
+    cat.pounce = 0; cat.cool = 0; pounceBtn.classList.remove('resting');
+    cat.distract = 0; cat.immune = 0; cat.iframes = 0; cat.onTable = false; cat.fromTable = false;
+    yarns = []; hand = null; throwTimer = YARN[level].every * 0.6;
+    cheeses = []; cheeseTimer = 300;
+    fishbowls = []; fishTimer = 600; cat.boost = 0;
+    potions = []; potionTimer = 720; mouse.slow = 0;
+    apples = []; appleTimer = 1200;
+    particles = []; cheer = { text: level === 0 && round > 1 ? `Round ${round}!` : LEVELS[level].name, t: 90 };
+    placeMouse();
+    running = true;
+  }
+  function levelDone() {
+    running = false; setSneak(false);
+    const last = level === LEVELS.length - 1;
+    if (last) { showEnd(); return; }
+    {
+      const nx = LEVELS[level + 1];
+      document.getElementById('levelTitle').textContent = `Level ${level + 1} done!`;
+      document.getElementById('levelMsg').textContent = `Next up: Level ${level + 2}, ${nx.name}. Catch ${nx.need} mice. They're faster now!${nx.dark ? ' And the lights are out! 🔦' : ''}${nx.tip ? ' ' + nx.tip : ''}`;
+      nextBtn.textContent = 'Next level!';
+    }
+    levelScreen.hidden = false;
+    nextBtn.focus();
+  }
+  nextBtn.onclick = () => { level++; beginLevel(); };
+
+  function newRun() {
+    level = 0; score = 0; round = 1;
+    runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    endScreen.hidden = true;
+    beginLevel();
+  }
+  document.getElementById('startBtn').onclick = newRun;
+
+  // ---------- leaderboard ----------
+  // Shared top scores live in the artifact's database when it's available;
+  // otherwise they're kept in this browser only.
+  const endScreen = document.getElementById('endScreen');
+  const nameInput = document.getElementById('playerName');
+  const lbList = document.getElementById('lbList');
+  const lbNote = document.getElementById('lbNote');
+  let board = [];          // stored entries: {id, name, score, round}
+  let scoresCol = null;    // db collection, when available
+  let sharedBoard = false;
+  try { nameInput.value = localStorage.getItem('kittyName') || ''; } catch (e) {}
+  nameInput.addEventListener('input', () => { try { localStorage.setItem('kittyName', nameInput.value); } catch (e) {} renderBoard(); });
+
+  const clean = e => ({ id: String(e.id || ''), name: String(e.name || 'Kitty').slice(0, 12), score: Number(e.score) || 0, round: Number(e.round) || 1 });
+  function localBoard() {
+    try { const a = JSON.parse(localStorage.getItem('kittyBoard') || '[]'); return Array.isArray(a) ? a.map(clean) : []; } catch (e) { return []; }
+  }
+  function saveLocal(entry) {
+    const all = localBoard().filter(e => e.id !== entry.id).concat([entry]).sort((a, b) => b.score - a.score).slice(0, 20);
+    try { localStorage.setItem('kittyBoard', JSON.stringify(all)); } catch (e) {}
+    if (!sharedBoard) { board = all; renderTitleBoard(); }
+  }
+  const TitleLb = document.getElementById('titleLb');
+  board = localBoard();
+  renderTitleBoard();
+
+  (async () => {
+    try {
+      const db = window.claude && window.claude.use ? await window.claude.use('db') : null;
+      if (!db) return;
+      scoresCol = db.collection('scores');
+      scoresCol.orderBy('score', 'desc').limit(5).onSnapshot(snap => {
+        sharedBoard = true;
+        board = snap.docs.map(d => clean({ ...d.data(), id: d.id }));
+        renderBoard();
+      }, () => { scoresCol = null; sharedBoard = false; board = localBoard(); renderBoard(); });
+    } catch (e) { scoresCol = null; }
+  })();
+
+  const playerName = () => nameInput.value.trim().slice(0, 12) || 'Kitty';
+
+  function renderTitleBoard() {
+    const list = TitleLb;
+    const top = board.slice().sort((a, b) => b.score - a.score).slice(0, 5);
+    if (!top.length) {
+      const li = document.createElement('li');
+      li.className = 'empty';
+      li.textContent = 'No scores yet. Be the first kitty on the board!';
+      list.replaceChildren(li);
+      return;
+    }
+    list.replaceChildren(...top.map((e, i) => {
+      const li = document.createElement('li');
+      const n = document.createElement('span'); n.textContent = i + 1;
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = e.name;
+      const sc = document.createElement('span'); sc.textContent = e.score + ' ';
+      const rd = document.createElement('span'); rd.className = 'rd'; rd.textContent = `R${e.round}`;
+      sc.appendChild(rd);
+      li.append(n, nm, sc);
+      return li;
+    }));
+  }
+
+  function renderBoard() {
+    renderTitleBoard();
+    if (endScreen.hidden) return;
+    const me = { id: runId, name: playerName(), score, round, me: true };
+    const list = board.filter(e => e.id !== runId).concat([me]).sort((a, b) => b.score - a.score);
+    const rank = list.indexOf(me) + 1;
+    lbList.replaceChildren(...list.slice(0, 5).map((e, i) => {
+      const li = document.createElement('li');
+      if (e.me) li.className = 'me';
+      const n = document.createElement('span'); n.textContent = i + 1;
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = e.me ? `${e.name} (you)` : e.name;
+      const sc = document.createElement('span'); sc.textContent = e.score + ' ';
+      const rd = document.createElement('span'); rd.className = 'rd'; rd.textContent = `R${e.round}`;
+      sc.appendChild(rd);
+      li.append(n, nm, sc);
+      return li;
+    }));
+    let note = rank === 1 ? 'New high score! 🎉' : rank <= 5 ? `You're #${rank}!` : `You're #${rank}. Keep going to reach the top 5!`;
+    if (!sharedBoard) note += ' (Saved on this device.)';
+    lbNote.textContent = note;
+  }
+
+  let lastSaved = '';
+  function saveRun() {
+    if (!(score > 0) || !runId) return;
+    const entry = { id: runId, name: playerName(), score, round };
+    const key = JSON.stringify(entry);
+    if (key === lastSaved) return;
+    lastSaved = key;
+    if (scoresCol) {
+      scoresCol.doc(runId).set({ name: entry.name, score: entry.score, round: entry.round, at: Date.now() })
+        .catch(() => saveLocal(entry));
+    } else {
+      saveLocal(entry);
+    }
+  }
+
+  function showEnd() {
+    document.getElementById('endTitle').textContent = `Round ${round} done! 🏆`;
+    document.getElementById('endMsg').textContent = `The kitty beat all ${LEVELS.length} levels and has ${score} points!`;
+    endScreen.hidden = false;
+    renderBoard();
+    if (!nameInput.value) nameInput.focus(); else document.getElementById('contBtn').focus();
+  }
+
+  document.getElementById('contBtn').onclick = () => {
+    saveRun();
+    endScreen.hidden = true;
+    round++; level = 0;
+    beginLevel();
+  };
+  document.getElementById('restartBtn').onclick = () => { saveRun(); newRun(); };
+  document.getElementById('endRunBtn').onclick = () => {
+    saveRun();
+    endScreen.hidden = true;
+    showTitle();
+  };
+
+  function placeMouse() {
+    let tries = 0;
+    do {
+      mouse.x = 80 + Math.random() * (W - 160);
+      mouse.y = 80 + Math.random() * (H - 160);
+      tries++;
+    } while ((Math.hypot(mouse.x - cat.x, mouse.y - cat.y) < 300 || solid().some(o => pushOut(mouse.x, mouse.y, 20, o))) && tries < 50);
+    mouse.vx = mouse.vy = 0;
+    mouse.alert = 0; mouse.dozing = false; mouse.warn = 0; mouse.look = 0; mouse.stun = 0; mouse.boost = 0;
+  }
+
+  // ---------- update ----------
+  function update(dt) {
+    timeLeft -= dt / 60;
+    updateTimer();
+    if (timeLeft <= 0) { timeUp(); return; }
+    // cat movement
+    const sneaking = isSneaking();
+    const catSpeed = (sneaking ? 1.6 : 4.4 * (cat.boost > 0 ? 1.5 : 1)) * dt;   // fish bowl boost: 1.5x faster
+    let dx = 0, dy = 0;
+    if (keys.ArrowLeft) dx -= 1;
+    if (keys.ArrowRight) dx += 1;
+    if (keys.ArrowUp) dy -= 1;
+    if (keys.ArrowDown) dy += 1;
+    if (dx || dy) {
+      const m = Math.hypot(dx, dy); dx /= m; dy /= m;
+    } else if (target) {
+      const tx = target.x - cat.x, ty = target.y - cat.y, d = Math.hypot(tx, ty);
+      if (d > 4) { dx = tx / d; dy = ty / d; }
+    }
+    const moving = dx || dy;
+    if (moving) { cat.lastDx = dx; cat.lastDy = dy; }
+    if (cat.distract > 0) {
+      // playing with yarn, can't chase right now
+      cat.distract -= dt;
+      cat.step += 0.5 * dt;
+    } else if (cat.pounce > 0) {
+      // leaping! fast and straight
+      cat.x = clamp(cat.x + cat.pdx * 11 * dt, 40, W - 40);
+      cat.y = clamp(cat.y + cat.pdy * 11 * dt, 40, H - 40);
+      cat.pounce -= dt;
+      if (cat.pounce <= 0) {
+        // landing: on the table if she came down on top of it
+        const tb = tableHere();
+        cat.onTable = !!(tb && inRect(cat.x, cat.y, tb, 0));
+        if (cat.onTable && !cat.fromTable) cheer = { text: 'Up on the table!', t: 70 };
+        cat.fromTable = false;
+      }
+    } else {
+      cat.x = clamp(cat.x + dx * catSpeed, 40, W - 40);
+      cat.y = clamp(cat.y + dy * catSpeed, 40, H - 40);
+      if (dx) cat.dir = dx > 0 ? 1 : -1;
+      if (moving) cat.step += (sneaking ? 0.12 : 0.25) * dt;
+    }
+    // the kitty can't walk (or pounce) through furniture
+    // walking off the edge of the table hops her back down to the floor
+    const tb = tableHere();
+    if (cat.onTable && (!tb || !inRect(cat.x, cat.y, tb, 0))) cat.onTable = false;
+    // up on the table (or leaping over it) she's above the table legs
+    const catUp = cat.onTable || (cat.pounce > 0 && tb && inRect(cat.x, cat.y, tb, 30));
+    if (!catUp) solid().forEach(o => { const h = pushOut(cat.x, cat.y, 24, o); if (h) { cat.x = h.x; cat.y = h.y; } });
+    if (cat.cool > 0) { cat.cool -= dt; if (cat.cool <= 0) pounceBtn.classList.remove('resting'); }
+
+    // mouse AI: run away from cat, wander a bit, steer off the walls
+    const ms = (mouseBase + LEVELS[level].speed + (round - 1) * 0.5) * (mouse.boost > 0 ? 1.5 : 1) * (mouse.slow > 0 ? 0.5 : 1);
+    let ax = 0, ay = 0;
+    const cx = mouse.x - cat.x, cy = mouse.y - cat.y, cd = Math.hypot(cx, cy) || 1;
+    if (mouse.alert > 0) mouse.alert -= dt;
+    if (cd < 260 || mouse.alert > 0) { const f = Math.max((260 - cd) / 260, mouse.alert > 0 ? .5 : 0) * 1.6; ax += cx / cd * f; ay += cy / cd * f; }
+    mouse.wander += (Math.random() - 0.5) * 0.3 * dt;
+    ax += Math.cos(mouse.wander) * 0.25; ay += Math.sin(mouse.wander) * 0.25;
+    // a hungry mouse heads for the nearest cheese when the kitty isn't too close
+    let snack = null, sd = 1e9;
+    cheeses.concat(fishbowls).forEach(c => { const d = Math.hypot(c.x - mouse.x, c.y - mouse.y); if (d < sd) { sd = d; snack = c; } });
+    if (snack && cd > 150) { ax += (snack.x - mouse.x) / (sd || 1) * 1.1; ay += (snack.y - mouse.y) / (sd || 1) * 1.1; }
+    const m = 110;
+    if (mouse.x < m) ax += (m - mouse.x) / m * 1.8;
+    if (mouse.x > W - m) ax -= (mouse.x - (W - m)) / m * 1.8;
+    if (mouse.y < m) ay += (m - mouse.y) / m * 1.8;
+    if (mouse.y > H - m) ay -= (mouse.y - (H - m)) / m * 1.8;
+    mouse.vx += ax * 0.35 * dt; mouse.vy += ay * 0.35 * dt;
+    const v = Math.hypot(mouse.vx, mouse.vy);
+    const maxV = (cd < 260 || mouse.alert > 0 || mouse.boost > 0) ? ms : snack ? ms * 0.7 : ms * 0.45;
+    if (v > maxV) { mouse.vx = mouse.vx / v * maxV; mouse.vy = mouse.vy / v * maxV; }
+    // Sneaking: the mouse naps, but sometimes peeks around.
+    // If it sees the kitty moving while it peeks, it wakes up and runs!
+    const frozen = sneaking && mouse.alert <= 0 && !(mouse.stun > 0);
+    if (frozen && !mouse.dozing) { mouse.dozing = true; mouse.peekTimer = Math.max(40, 70 + Math.random() * 120 - level * 12 - (round - 1) * 20); mouse.warn = 0; mouse.look = 0; }
+    if (!frozen) { mouse.dozing = false; mouse.warn = 0; mouse.look = 0; }
+    if (frozen) {
+      mouse.vx = 0; mouse.vy = 0;
+      if (mouse.look > 0) {
+        mouse.look -= dt;
+        if (moving) {
+          // spotted!
+          mouse.alert = 150; mouse.dozing = false; mouse.look = 0;
+          mouse.vx = cx / cd * ms; mouse.vy = cy / cd * ms;
+          cheer = { text: 'Uh oh! It saw you!', t: 80 };
+        } else if (mouse.look <= 0) {
+          mouse.peekTimer = Math.max(45, 80 + Math.random() * 140 - level * 18 - (round - 1) * 25);
+        }
+      } else if (mouse.warn > 0) {
+        mouse.warn -= dt;
+        if (mouse.warn <= 0) mouse.look = 55 + Math.random() * 45;
+      } else {
+        mouse.peekTimer -= dt;
+        if (mouse.peekTimer <= 0) mouse.warn = 30;
+      }
+    }
+    if (mouse.boost > 0) mouse.boost -= dt;
+    if (mouse.slow > 0) mouse.slow -= dt;
+    if (mouse.stun > 0) { mouse.stun -= dt; mouse.vx = 0; mouse.vy = 0; }   // dizzy, can't run
+    mouse.x = clamp(mouse.x + mouse.vx * dt, 25, W - 25);
+    mouse.y = clamp(mouse.y + mouse.vy * dt, 25, H - 25);
+    if (Math.abs(mouse.vx) > 0.2) mouse.dir = mouse.vx > 0 ? 1 : -1;
+    mouse.step += Math.hypot(mouse.vx, mouse.vy) * 0.12 * dt;
+
+    // the human throws yarn
+    const yb = YARN[level];
+    const yl = { every: yb.every * Math.pow(0.85, round - 1), max: Math.min(4, yb.max + round - 1), speed: yb.speed + (round - 1) * 0.5 };
+    if (cat.immune > 0) cat.immune -= dt;
+    if (cat.iframes > 0) cat.iframes -= dt;
+    if (hand) {
+      const before = hand.t;
+      hand.t -= dt;
+      if (before > 30 && hand.t <= 30 && hand.kind === 'potion') {
+        // the witch slides a potion bottle across the floor
+        potions.push({ x: hand.x + Math.cos(hand.ang) * 50, y: hand.y + Math.sin(hand.ang) * 50,
+          vx: Math.cos(hand.ang) * 7, vy: Math.sin(hand.ang) * 7, life: POTION_LIFE, wob: 0 });
+        if (!(cheer.t > 0)) cheer = { text: 'Magic potion! ✨', t: 70 };
+      } else if (before > 30 && hand.t <= 30) {
+        const [c1, c2] = YARN_COLORS[Math.floor(Math.random() * YARN_COLORS.length)];
+        yarns.push({ x: hand.x + Math.cos(hand.ang) * 50, y: hand.y + Math.sin(hand.ang) * 50,
+          vx: Math.cos(hand.ang) * yl.speed, vy: Math.sin(hand.ang) * yl.speed,
+          r: 17, life: 520, spin: 0, c1, c2 });
+      }
+      if (hand.t <= 0) hand = null;
+    } else {
+      throwTimer -= dt;
+      potionTimer -= dt;
+      const wantPotion = potionTimer <= 0 && potions.length === 0;
+      if (wantPotion || (throwTimer <= 0 && yarns.length < yl.max)) {
+        // pick an edge and aim roughly into the room
+        const edge = Math.floor(Math.random() * 4);
+        let hx, hy, ang;
+        if (edge === 0) { hx = 0; hy = 100 + Math.random() * (H - 200); ang = 0; }
+        else if (edge === 1) { hx = W; hy = 100 + Math.random() * (H - 200); ang = Math.PI; }
+        else if (edge === 2) { hx = 120 + Math.random() * (W - 240); hy = 0; ang = Math.PI / 2; }
+        else { hx = 120 + Math.random() * (W - 240); hy = H; ang = -Math.PI / 2; }
+        hand = { x: hx, y: hy, ang: ang + (Math.random() - 0.5) * 1.1, t: 70 };
+        if (wantPotion) { hand.kind = 'potion'; potionTimer = 900 + Math.random() * 360; }
+        else throwTimer = yl.every * (0.7 + Math.random() * 0.6);
+      }
+    }
+    yarns.forEach(y => {
+      y.x += y.vx * dt; y.y += y.vy * dt;
+      let wall = false;
+      if (y.x < y.r) { y.x = y.r; y.vx = Math.abs(y.vx); wall = true; }
+      if (y.x > W - y.r) { y.x = W - y.r; y.vx = -Math.abs(y.vx); wall = true; }
+      if (y.y < y.r) { y.y = y.r; y.vy = Math.abs(y.vy); wall = true; }
+      if (y.y > H - y.r) { y.y = H - y.r; y.vy = -Math.abs(y.vy); wall = true; }
+      if (wall && y.swatted && ++y.wallHits >= 2) y.swatted = false;
+      // bounce off furniture (doesn't count as a wall, so bank shots stay live)
+      solid().forEach(o => {
+        const h = pushOut(y.x, y.y, y.r, o);
+        if (!h) return;
+        y.x = h.x; y.y = h.y;
+        const dot = y.vx * h.nx + y.vy * h.ny;
+        if (dot < 0) { y.vx -= 2 * dot * h.nx; y.vy -= 2 * dot * h.ny; }
+      });
+      y.spin += Math.hypot(y.vx, y.vy) * 0.04 * dt;
+      y.life -= dt;
+      // kitty bumps into the yarn and gets distracted
+      const d = Math.hypot(cat.x - y.x, cat.y - y.y);
+      // (yarn rolls on the floor, so it can't reach a kitty up on the table)
+      if (!cat.onTable && d < 38 + y.r && cat.iframes > 0) {
+        // pouncing kitty is invincible: she swats the yarn away and keeps going
+        const sp = Math.max(Math.hypot(y.vx, y.vy), 4) * 1.3;
+        y.vx = (y.x - cat.x) / (d || 1) * sp; y.vy = (y.y - cat.y) / (d || 1) * sp;
+        y.swatted = true; y.wallHits = 0;   // live: can stun the mouse until its 2nd wall bounce
+      } else if (!cat.onTable && d < 38 + y.r && cat.distract <= 0 && cat.immune <= 0) {
+        cat.distract = DISTRACT_TIME; cat.immune = DISTRACT_TIME + 60; cat.pounce = 0;
+        const sp = Math.hypot(y.vx, y.vy) * 1.2 + 1;
+        y.vx = (y.x - cat.x) / (d || 1) * sp; y.vy = (y.y - cat.y) / (d || 1) * sp;
+        cheer = { text: 'Ooh, yarn!', t: 70 };
+      }
+      // a swatted yarn ball bonks the mouse and stuns it
+      const md = Math.hypot(mouse.x - y.x, mouse.y - y.y);
+      if (y.swatted && md < 24 + y.r && !(mouse.stun > 0)) {
+        mouse.stun = 150; mouse.alert = 0; mouse.vx = 0; mouse.vy = 0; y.swatted = false;
+        y.vx = (y.x - mouse.x) / (md || 1) * 3; y.vy = (y.y - mouse.y) / (md || 1) * 3;
+        cheer = { text: 'Bonk! Stunned!', t: 80 };
+      }
+    });
+    yarns = yarns.filter(y => y.life > 0);
+
+    // cheese snacks
+    const cheeseMax = level < 2 ? 1 : 2;
+    cheeseTimer -= dt;
+    if (cheeseTimer <= 0) {
+      cheeseTimer = 480 + Math.random() * 240;
+      if (cheeses.length < cheeseMax) {
+        for (let tries = 0; tries < 30; tries++) {
+          const c = { x: 120 + Math.random() * (W - 240), y: 120 + Math.random() * (H - 240), life: CHEESE_LIFE, bob: Math.random() * 6 };
+          if (Math.hypot(c.x - cat.x, c.y - cat.y) < 180) continue;
+          if (solid().some(o => pushOut(c.x, c.y, 22, o))) continue;
+          cheeses.push(c);
+          break;
+        }
+      }
+    }
+    cheeses.forEach(c => {
+      c.life -= dt; c.bob += 0.08 * dt;
+      if (c.life <= 0) return;
+      if (Math.hypot(cat.x - c.x, cat.y - c.y) < 42) {
+        // the kitty got there first
+        c.life = 0;
+        const pts = round;
+        score += pts; scoreEl.textContent = score;
+        if (score > best) { best = score; bestEl.textContent = best; try { localStorage.setItem('kittyBest', best); } catch (e) {} }
+        cheer = { text: `Cheese snatched! +${pts}`, t: 70 };
+      } else if (!mouse.hidden && !(mouse.stun > 0) && Math.hypot(mouse.x - c.x, mouse.y - c.y) < 28) {
+        // the mouse ate it: zoom!
+        c.life = 0; mouse.boost = BOOST_TIME;
+        cheer = { text: 'Zoom! Cheesy speed!', t: 80 };
+      }
+    });
+    cheeses = cheeses.filter(c => c.life > 0);
+
+    // fish bowls
+    if (cat.boost > 0) cat.boost -= dt;
+    fishTimer -= dt;
+    if (fishTimer <= 0) {
+      fishTimer = 720 + Math.random() * 360;
+      if (fishbowls.length < 1) {
+        for (let tries = 0; tries < 30; tries++) {
+          const f = { x: 120 + Math.random() * (W - 240), y: 120 + Math.random() * (H - 240), life: FISH_LIFE, bob: Math.random() * 6 };
+          if (Math.hypot(f.x - cat.x, f.y - cat.y) < 180) continue;
+          if (solid().some(o => pushOut(f.x, f.y, 24, o))) continue;
+          if (cheeses.some(c => Math.hypot(c.x - f.x, c.y - f.y) < 60)) continue;
+          fishbowls.push(f);
+          if (!(cheer.t > 0)) cheer = { text: 'A fish bowl! Grab it! 🐟', t: 70 };
+          break;
+        }
+      }
+    }
+    fishbowls.forEach(f => {
+      f.life -= dt; f.bob += 0.08 * dt;
+      if (f.life <= 0) return;
+      if (Math.hypot(cat.x - f.x, cat.y - f.y) < 44) {
+        f.life = 0; cat.boost = CAT_BOOST;
+        burst(f.x, f.y);
+        cheer = { text: 'Fishy speed! 🐟', t: 80 };
+      } else if (!mouse.hidden && !(mouse.stun > 0) && Math.hypot(mouse.x - f.x, mouse.y - f.y) < 30) {
+        f.life = 0; mouse.boost = BOOST_TIME;
+        cheer = { text: 'Uh oh! The mouse got the fish bowl!', t: 80 };
+      }
+    });
+    fishbowls = fishbowls.filter(f => f.life > 0);
+
+    // magic potions slide to a stop, then wait to be grabbed
+    potions.forEach(pt => {
+      const fr = Math.pow(0.94, dt);
+      pt.vx *= fr; pt.vy *= fr;
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+      if (pt.x < 30) { pt.x = 30; pt.vx = Math.abs(pt.vx); }
+      if (pt.x > W - 30) { pt.x = W - 30; pt.vx = -Math.abs(pt.vx); }
+      if (pt.y < 30) { pt.y = 30; pt.vy = Math.abs(pt.vy); }
+      if (pt.y > H - 30) { pt.y = H - 30; pt.vy = -Math.abs(pt.vy); }
+      solid().forEach(o => { const h = pushOut(pt.x, pt.y, 14, o); if (h) { pt.x = h.x; pt.y = h.y; } });
+      pt.wob += 0.1 * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) return;
+      if (Math.hypot(cat.x - pt.x, cat.y - pt.y) < 42) {
+        // the kitty drinks it: the mouse goes slow-motion
+        pt.life = 0; mouse.slow = SLOW_TIME;
+        for (let i = 0; i < 24; i++) {
+          const a = Math.random() * 6.28, s = 2 + Math.random() * 3;
+          particles.push({ x: pt.x, y: pt.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 2, life: 60, c: i % 2 ? '#c9a2ff' : '#fff27a', star: true, r: 6 + Math.random() * 5 });
+        }
+        cheer = { text: 'Slow-motion mouse! ✨', t: 90 };
+      } else if (!mouse.hidden && Math.hypot(mouse.x - pt.x, mouse.y - pt.y) < 26) {
+        // the mouse knocks it over: no magic for the mouse
+        pt.life = 0;
+        cheer = { text: 'Spilled! The magic fizzled.', t: 70 };
+      }
+    });
+    potions = potions.filter(pt => pt.life > 0);
+
+    // stamina apples
+    appleTimer -= dt;
+    if (appleTimer <= 0) {
+      appleTimer = 1200 + Math.random() * 300;
+      if (apples.length < 1) {
+        for (let tries = 0; tries < 30; tries++) {
+          const a = { x: 120 + Math.random() * (W - 240), y: 120 + Math.random() * (H - 240), life: APPLE_LIFE, bob: Math.random() * 6 };
+          if (Math.hypot(a.x - cat.x, a.y - cat.y) < 200) continue;
+          if (solid().some(o => pushOut(a.x, a.y, 22, o))) continue;
+          if (cheeses.concat(fishbowls, potions).some(c => Math.hypot(c.x - a.x, c.y - a.y) < 60)) continue;
+          apples.push(a);
+          if (!(cheer.t > 0)) cheer = { text: 'A stamina apple! 🍎', t: 70 };
+          break;
+        }
+      }
+    }
+    apples.forEach(a => {
+      a.life -= dt; a.bob += 0.08 * dt;
+      if (a.life <= 0) return;
+      if (Math.hypot(cat.x - a.x, cat.y - a.y) < 42) {
+        a.life = 0;
+        cat.boost = CAT_BOOST; mouse.slow = SLOW_TIME;   // faster kitty AND slower mouse
+        for (let i = 0; i < 24; i++) {
+          const ang = Math.random() * 6.28, s = 2 + Math.random() * 3;
+          particles.push({ x: a.x, y: a.y, vx: Math.cos(ang) * s, vy: Math.sin(ang) * s - 2, life: 60, c: i % 2 ? '#e0524f' : '#7ed957', star: true, r: 6 + Math.random() * 5 });
+        }
+        cheer = { text: 'Apple power! 🍎', t: 90 };
+      }
+    });
+    apples = apples.filter(a => a.life > 0);
+
+    // catch!
+    if (cat.distract <= 0 && Math.hypot(cat.x - mouse.x, cat.y - mouse.y) < 48) {
+      const pounced = cat.pounce > 0;
+      const stunned = mouse.stun > 0;
+      const fromTable = cat.onTable || (pounced && cat.fromTable);
+      const pts = (pounced ? 3 : 1) * round * (stunned ? 2 : 1) * (fromTable ? 2 : 1);
+      if (fromTable) burst(mouse.x, mouse.y);
+      score += pts; scoreEl.textContent = score;
+      if (score > best) { best = score; bestEl.textContent = best; try { localStorage.setItem('kittyBest', best); } catch (e) {} }
+      burst(mouse.x, mouse.y);
+      if (pounced) burst(mouse.x, mouse.y);
+      if (stunned) burst(mouse.x, mouse.y);
+      cheer = fromTable ? { text: `TABLE ${pounced ? 'POUNCE' : 'CATCH'}! +${pts}`, t: 90 } : stunned ? { text: `DOUBLE! +${pts}`, t: 90 } : pounced ? { text: `POUNCE! +${pts}`, t: 80 } : { text: cheers[Math.floor(Math.random() * cheers.length)], t: 70 };
+      caught++; updateHud();
+      if (caught >= LEVELS[level].need) { levelDone(); return; }
+      placeMouse();
+    }
+
+    particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 0.08 * dt; p.life -= dt; });
+    particles = particles.filter(p => p.life > 0);
+    if (cheer.t > 0) cheer.t -= dt;
+  }
+
+  function burst(x, y) {
+    const colors = ['#ffb547', '#ff8fb1', '#8fe3ff', '#fff27a', '#b6f28f'];
+    for (let i = 0; i < 26; i++) {
+      const a = Math.random() * 6.28, s = 2 + Math.random() * 4;
+      particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 2, life: 50 + Math.random() * 30,
+        c: colors[i % colors.length], star: i % 2 === 0, r: 6 + Math.random() * 6 });
+    }
+  }
+
+  // ---------- drawing ----------
+  function drawFloor() {
+    // wooden floor
+    const lv = LEVELS[level];
+    ctx.fillStyle = lv.floor;
+    ctx.fillRect(0, 0, W, H);
+    if (lv.stars) {
+      ctx.fillStyle = 'rgba(255,255,255,.85)';
+      for (let i = 0; i < 70; i++) { const s = 1 + (i % 3); ctx.fillRect((i * 137.5) % W, (i * 89.3 + (i * i) % 53) % H, s, s); }
+    }
+    if (!lv.planks && !lv.stars) {
+      // grass tufts for the garden
+      ctx.strokeStyle = 'rgba(30, 80, 20, .35)'; ctx.lineWidth = 3;
+      for (let i = 0; i < 80; i++) { const gx = (i * 97.3) % W, gy = (i * 61.7 + (i * i) % 41) % H; ctx.beginPath(); ctx.moveTo(gx - 4, gy + 6); ctx.lineTo(gx, gy - 4); ctx.lineTo(gx + 4, gy + 6); ctx.stroke(); }
+    }
+    ctx.strokeStyle = 'rgba(90, 50, 20, .25)'; ctx.lineWidth = 2;
+    for (let y = 0; y < (lv.planks ? H : 0); y += 50) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+      const off = (y / 50) % 2 ? 0 : 120;
+      for (let x = off; x < W; x += 240) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 50); ctx.stroke(); }
+    }
+    // big round rug
+    const g = [330, 290, 270, 200, 180, 100, 80].map((r, i) => [r, lv.rug[i]]);
+    g.forEach(([r, c]) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(W / 2, H / 2, r * 1.15, r * .82, 0, 0, 6.29); ctx.fill(); });
+    // mouse hole in the top wall
+    ctx.fillStyle = '#6b4a2e'; ctx.beginPath(); ctx.ellipse(HOLE.x, HOLE.y, 42, 40, 0, 0, Math.PI); ctx.fill();
+    ctx.fillStyle = '#1a0f08'; ctx.beginPath(); ctx.ellipse(HOLE.x, HOLE.y, 32, 30, 0, 0, Math.PI); ctx.fill();
+  }
+
+  function drawCat(x, y, dir, step) {
+    const L = kittyLook();
+    // during a pounce the kitty leaps up in an arc and stretches out
+    const p = cat.pounce > 0 ? 1 - cat.pounce / POUNCE_TIME : 0;
+    const lift = cat.pounce > 0 ? Math.sin(p * Math.PI) * 28 : 0;
+    ctx.save(); ctx.translate(x, y);
+    // shadow stays on the floor
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(0, 36, 44 - lift * .4, 10, 0, 0, 6.29); ctx.fill();
+    if (cat.iframes > 0 && Math.floor(cat.iframes / 3) % 2) ctx.globalAlpha = 0.45;   // i-frame flicker
+    ctx.translate(0, -lift);
+    ctx.scale(dir * (1 + lift / 140), 1 - lift / 280);
+    if (isSneaking()) { ctx.translate(0, 8); ctx.scale(1.1, .78); }   // low crouch
+    if (cat.distract > 0) ctx.rotate(Math.sin(cat.distract * 0.5) * 0.18);   // wiggly batting at yarn
+    const bob = Math.sin(step) * 3;
+    // tail
+    ctx.strokeStyle = L.dark; ctx.lineWidth = 11; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-30, 10); ctx.quadraticCurveTo(-62, -5 + Math.sin(step * .7) * 10, -50, -36); ctx.stroke();
+    // legs (the socks pattern gives white paws)
+    ctx.fillStyle = L.pattern === 'socks' ? '#fbf8f2' : L.dark;
+    [-20, 18].forEach((lx, i) => { const k = Math.sin(step + i * 3) * 5; ctx.beginPath(); ctx.ellipse(lx + k, 30, 9, 8, 0, 0, 6.29); ctx.fill(); });
+    // body
+    ctx.fillStyle = L.body; ctx.beginPath(); ctx.ellipse(0, 10 + bob * .3, 38, 26, 0, 0, 6.29); ctx.fill();
+    if (L.pattern === 'stripes') {
+      ctx.strokeStyle = L.dark; ctx.lineWidth = 5;
+      [-12, 0, 12].forEach(sx => { ctx.beginPath(); ctx.moveTo(sx, -12); ctx.lineTo(sx + 4, 4); ctx.stroke(); });
+    } else if (L.pattern === 'spots') {
+      ctx.fillStyle = L.dark;
+      [[-16, 6, 10, 8], [10, 16, 8, 6], [2, -6, 7, 5]].forEach(([sx, sy, rx, ry]) => { ctx.beginPath(); ctx.ellipse(sx, sy, rx, ry, 0, 0, 6.29); ctx.fill(); });
+    }
+    drawOutfitBody(L.outfit, bob);
+    // head
+    ctx.translate(30, -18 + bob);
+    ctx.fillStyle = L.body;
+    ctx.beginPath(); ctx.moveTo(-20, -10); ctx.lineTo(-14, -38); ctx.lineTo(-2, -18); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(4, -18); ctx.lineTo(16, -38); ctx.lineTo(22, -10); ctx.fill();
+    ctx.fillStyle = '#ff8fb1';
+    ctx.beginPath(); ctx.moveTo(-15, -16); ctx.lineTo(-13, -30); ctx.lineTo(-7, -18); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(9, -18); ctx.lineTo(15, -30); ctx.lineTo(17, -16); ctx.fill();
+    ctx.fillStyle = L.body; ctx.beginPath(); ctx.arc(0, 0, 25, 0, 6.29); ctx.fill();
+    if (L.pattern === 'spots') { ctx.fillStyle = L.dark; ctx.beginPath(); ctx.ellipse(-9, -6, 10, 9, 0, 0, 6.29); ctx.fill(); }   // eye patch
+    // eyes
+    ctx.fillStyle = L.eye;
+    ctx.beginPath(); ctx.ellipse(-8, -4, 4.5, 6.5, 0, 0, 6.29); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(10, -4, 4.5, 6.5, 0, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-7, -6, 1.8, 0, 6.29); ctx.arc(11, -6, 1.8, 0, 6.29); ctx.fill();
+    // nose + mouth + whiskers
+    ctx.fillStyle = '#ff6f9a'; ctx.beginPath(); ctx.moveTo(-2, 6); ctx.lineTo(6, 6); ctx.lineTo(2, 10); ctx.fill();
+    ctx.strokeStyle = L.line; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(-1, 12, 3, 0, 3.14); ctx.arc(5, 12, 3, 0, 3.14); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(14, 8); ctx.lineTo(34, 4); ctx.moveTo(14, 11); ctx.lineTo(34, 13);
+    ctx.moveTo(-10, 8); ctx.lineTo(-26, 4); ctx.moveTo(-10, 11); ctx.lineTo(-26, 14);
+    ctx.stroke();
+    drawOutfitNeck(L.outfit);
+    drawAccessory(L.acc);
+    ctx.restore();
+  }
+
+  // Outfits. The body part is drawn in body space (body is an ellipse 38x26 at 0,cy;
+  // the kitty faces +x, and the head covers the top of the chest).
+  const DRESSES = { pinkdress: ['#ff6fa5', '#ffffff', '#c43a74'], bluedress: ['#5aa3e8', '#fff27a', '#2f6fb0'], sundress: ['#ffd23f', '#ff8f3f', '#c99300'] };
+  const SUITS = { tux: ['#24262f', '#16171d'], bluesuit: ['#2f5fa8', '#1f437a'] };
+  function drawOutfitBody(o, bob) {
+    const cy = 10 + bob * .3;
+    const clipBody = () => { ctx.beginPath(); ctx.ellipse(0, cy, 38, 26, 0, 0, 6.29); ctx.clip(); };
+    ctx.lineWidth = 2; ctx.lineJoin = 'round';
+    if (DRESSES[o]) {
+      const [main, trim, edge] = DRESSES[o];
+      // twirly skirt with a scalloped hem
+      ctx.fillStyle = main; ctx.strokeStyle = edge;
+      ctx.beginPath(); ctx.moveTo(-34, cy + 4); ctx.lineTo(34, cy + 4); ctx.lineTo(42, cy + 24);
+      for (let i = 0; i < 6; i++) { const x0 = 42 - i * 14; ctx.quadraticCurveTo(x0 - 7, cy + 31, x0 - 14, cy + 24); }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      // top of the dress, with polka dots and a ribbon at the waist
+      ctx.save(); clipBody();
+      ctx.fillStyle = main; ctx.fillRect(-40, cy - 10, 80, 40);
+      ctx.fillStyle = trim;
+      [[-22, 6], [-6, 12], [10, 6], [-30, 16], [4, 20], [20, 16]].forEach(([dx, dy]) => { ctx.beginPath(); ctx.arc(dx, cy + dy - 4, 2.6, 0, 6.29); ctx.fill(); });
+      ctx.fillRect(-40, cy - 10, 80, 5);
+      ctx.restore();
+      // bow on the back
+      ctx.fillStyle = trim; ctx.strokeStyle = edge;
+      ctx.beginPath(); ctx.moveTo(-28, cy - 8); ctx.lineTo(-40, cy - 16); ctx.lineTo(-40, cy); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-28, cy - 8); ctx.lineTo(-18, cy - 18); ctx.lineTo(-18, cy + 1); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (SUITS[o]) {
+      const [main, edge] = SUITS[o];
+      ctx.save(); clipBody();
+      ctx.fillStyle = main; ctx.fillRect(-40, cy - 30, 80, 60);
+      // white shirt front under the chin
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.moveTo(20, cy - 22); ctx.lineTo(42, cy - 22); ctx.lineTo(38, cy + 18); ctx.lineTo(28, cy + 22); ctx.closePath(); ctx.fill();
+      // lapel and buttons
+      ctx.strokeStyle = edge; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(20, cy - 22); ctx.lineTo(28, cy + 22); ctx.stroke();
+      ctx.fillStyle = '#3a3a44';
+      [[33, cy + 8], [32, cy + 15]].forEach(([bx, by]) => { ctx.beginPath(); ctx.arc(bx, by, 1.8, 0, 6.29); ctx.fill(); });
+      // pocket square
+      ctx.fillStyle = '#ff8fb1'; ctx.beginPath(); ctx.moveTo(-6, cy - 2); ctx.lineTo(2, cy - 2); ctx.lineTo(-2, cy - 8); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  }
+  // neckwear, drawn in head space just under the chin
+  function drawOutfitNeck(o) {
+    if (o === 'tux') {
+      ctx.fillStyle = '#16171d';
+      ctx.beginPath(); ctx.moveTo(2, 27); ctx.lineTo(-9, 22); ctx.lineTo(-9, 32); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(2, 27); ctx.lineTo(13, 22); ctx.lineTo(13, 32); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.arc(2, 27, 3.2, 0, 6.29); ctx.fill();
+    } else if (o === 'bluesuit') {
+      ctx.fillStyle = '#e0524f'; ctx.strokeStyle = '#a8302d'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-2, 24); ctx.lineTo(6, 24); ctx.lineTo(5, 29); ctx.lineTo(-1, 29); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-1, 29); ctx.lineTo(5, 29); ctx.lineTo(7, 41); ctx.lineTo(2, 47); ctx.lineTo(-3, 41); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+  }
+
+  // Accessories, drawn in the kitty's head space (head is a circle of radius 25 at 0,0)
+  function drawAccessory(acc) {
+    ctx.lineWidth = 2; ctx.lineJoin = 'round';
+    if (acc === 'bow') {
+      ctx.fillStyle = '#ff4f8b'; ctx.strokeStyle = '#c42a63';
+      ctx.beginPath(); ctx.moveTo(-14, -26); ctx.lineTo(-30, -36); ctx.lineTo(-28, -18); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-14, -26); ctx.lineTo(0, -38); ctx.lineTo(-2, -18); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(-14, -26, 4.5, 0, 6.29); ctx.fill(); ctx.stroke();
+    } else if (acc === 'hat') {
+      ctx.fillStyle = '#8fe3ff'; ctx.strokeStyle = '#3fa3c9';
+      ctx.beginPath(); ctx.moveTo(-10, -20); ctx.lineTo(16, -20); ctx.lineTo(4, -60); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ff8fb1';
+      [[0, -30], [8, -38], [3, -47]].forEach(([dx, dy]) => { ctx.beginPath(); ctx.arc(dx, dy, 2.8, 0, 6.29); ctx.fill(); });
+      ctx.fillStyle = '#fff27a'; ctx.beginPath(); ctx.arc(4, -61, 5, 0, 6.29); ctx.fill();
+    } else if (acc === 'crown') {
+      ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = '#c99300';
+      ctx.beginPath(); ctx.moveTo(-12, -20); ctx.lineTo(-12, -40); ctx.lineTo(-5, -30); ctx.lineTo(2, -44); ctx.lineTo(9, -30); ctx.lineTo(16, -40); ctx.lineTo(16, -20); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e0524f'; ctx.beginPath(); ctx.arc(2, -26, 3, 0, 6.29); ctx.fill();
+      ctx.fillStyle = '#5aa3e8'; ctx.beginPath(); ctx.arc(-7, -25, 2.2, 0, 6.29); ctx.arc(11, -25, 2.2, 0, 6.29); ctx.fill();
+    } else if (acc === 'collar') {
+      ctx.fillStyle = '#e0524f'; ctx.beginPath(); ctx.ellipse(0, 21, 20, 5, 0, 0, 6.29); ctx.fill();
+      ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = '#c99300';
+      ctx.beginPath(); ctx.arc(1, 28, 6, 0, 6.29); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-3, 29); ctx.lineTo(5, 29); ctx.stroke();
+    } else if (acc === 'shades') {
+      ctx.fillStyle = '#1b1b22'; ctx.strokeStyle = '#1b1b22';
+      rr(-16, -11, 15, 11, 4); ctx.fill();
+      rr(3, -11, 15, 11, 4); ctx.fill();
+      ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-1, -7); ctx.lineTo(3, -7); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(-13, -9, 4, 2); ctx.fillRect(6, -9, 4, 2);
+    } else if (acc === 'flower') {
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 5; i++) { const a = i * 1.257; ctx.beginPath(); ctx.ellipse(17 + Math.cos(a) * 7, -26 + Math.sin(a) * 7, 5, 3.5, a, 0, 6.29); ctx.fill(); }
+      ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(17, -26, 4, 0, 6.29); ctx.fill();
+    }
+  }
+
+  function drawMouse(x, y, dir, step) {
+    if (mouse.hidden) return;
+    ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1);
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(0, 16, 24, 6, 0, 0, 6.29); ctx.fill();
+    // tail
+    ctx.strokeStyle = '#ff8fb1'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-18, 4); ctx.bezierCurveTo(-34, 4 + Math.sin(step) * 8, -40, -12, -50, -6 + Math.sin(step * 1.3) * 6); ctx.stroke();
+    // feet
+    ctx.fillStyle = '#ff8fb1';
+    [-8, 8].forEach((fx, i) => { ctx.beginPath(); ctx.arc(fx + Math.sin(step + i * 3) * 3, 14, 4, 0, 6.29); ctx.fill(); });
+    // body
+    ctx.fillStyle = '#a7a9b8'; ctx.beginPath(); ctx.ellipse(0, 0, 22, 15, 0, 0, 6.29); ctx.fill();
+    // head
+    ctx.beginPath(); ctx.moveTo(10, -12); ctx.quadraticCurveTo(34, -4, 32, 4); ctx.quadraticCurveTo(22, 12, 8, 10); ctx.fill();
+    // ears
+    ctx.beginPath(); ctx.arc(12, -14, 9, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#ffc2d4'; ctx.beginPath(); ctx.arc(12, -14, 5.5, 0, 6.29); ctx.fill();
+    // eye, nose
+    if (mouse.stun > 0) {
+      // dizzy X eye
+      ctx.strokeStyle = '#222'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(18, -6); ctx.lineTo(24, 0); ctx.moveTo(24, -6); ctx.lineTo(18, 0); ctx.stroke();
+    } else if (mouse.dozing && mouse.look <= 0) {
+      // sleepy closed eye
+      ctx.strokeStyle = '#222'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(21, -4, 3, 0.2, Math.PI - 0.2); ctx.stroke();
+    } else {
+      ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(21, -3, mouse.look > 0 || mouse.alert > 0 ? 3.6 : 2.6, 0, 6.29); ctx.fill();
+    }
+    ctx.fillStyle = '#ff6f9a'; ctx.beginPath(); ctx.arc(32, 3, 3.2, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = '#555'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(28, 4); ctx.lineTo(42, 0); ctx.moveTo(28, 6); ctx.lineTo(42, 8); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawYarn(x, y, r, spin, c1, c2, alpha) {
+    ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y);
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(0, r * .9, r, r * .35, 0, 0, 6.29); ctx.fill();
+    ctx.rotate(spin);
+    // loose string tail
+    ctx.strokeStyle = c2; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(r * .7, r * .5); ctx.bezierCurveTo(r * 1.6, r * 1.1, r * 1.4, r * 2, r * 2.2, r * 1.9); ctx.stroke();
+    ctx.fillStyle = c1; ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.29); ctx.fill();
+    ctx.lineWidth = 2.5;
+    for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.arc(i * r * .35, 0, r * .85, -1, 1.2); ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(0, -r * .2, r * .7, 2.2, 3.6); ctx.stroke();
+    ctx.restore();
+  }
+
+  // a round purple potion bottle with a cork, glowing
+  function drawPotion(x, y, wob) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(wob) * 0.12);
+    const g = ctx.createRadialGradient(0, 4, 4, 0, 4, 28);
+    g.addColorStop(0, 'rgba(201, 162, 255, .55)'); g.addColorStop(1, 'rgba(201, 162, 255, 0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 4, 28, 0, 6.29); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(0, 17, 13, 4, 0, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#7a2fd6'; ctx.beginPath(); ctx.arc(0, 4, 12, 0, 6.29); ctx.fill();             // bottle
+    ctx.fillStyle = '#9b4dff'; ctx.beginPath(); ctx.arc(0, 6, 9, 0, 6.29); ctx.fill();               // potion
+    ctx.fillStyle = '#7a2fd6'; ctx.fillRect(-4, -14, 8, 9);                                           // neck
+    ctx.fillStyle = '#a8713f'; ctx.fillRect(-5, -19, 10, 6);                                          // cork
+    ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.ellipse(-5, 0, 2.5, 4.5, -0.4, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#fff27a'; drawStar(7 + Math.sin(wob * 2) * 2, -12, 3.5);
+    ctx.restore();
+  }
+  const drawPotionPickup = pt => { if (pt.life < 120 && Math.floor(pt.life / 8) % 2) return; drawPotion(pt.x, pt.y, pt.wob); };
+
+  // a shiny red apple with a stem and a leaf, with a soft green glow
+  function drawApple(a) {
+    if (a.life < 120 && Math.floor(a.life / 8) % 2) return;   // blinks before it disappears
+    ctx.save(); ctx.translate(a.x, a.y + Math.sin(a.bob) * 2);
+    const g = ctx.createRadialGradient(0, 0, 6, 0, 0, 30);
+    g.addColorStop(0, 'rgba(126, 217, 87, .45)'); g.addColorStop(1, 'rgba(126, 217, 87, 0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 30, 0, 6.29); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(0, 17, 15, 4.5, 0, 0, 6.29); ctx.fill();
+    // two round halves make the apple shape
+    ctx.fillStyle = '#e0352f';
+    ctx.beginPath(); ctx.arc(-6, 2, 11, 0, 6.29); ctx.arc(6, 2, 11, 0, 6.29); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 7, 13, 9, 0, 0, 6.29); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.beginPath(); ctx.ellipse(-8, -2, 2.6, 5, -0.4, 0, 6.29); ctx.fill();
+    // stem and leaf
+    ctx.strokeStyle = '#6b4423'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, -6); ctx.quadraticCurveTo(1, -12, 3, -15); ctx.stroke();
+    ctx.fillStyle = '#4caf50'; ctx.beginPath(); ctx.ellipse(9, -13, 7, 3.5, -0.5, 0, 6.29); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawFishbowl(f) {
+    if (f.life < 120 && Math.floor(f.life / 8) % 2) return;   // blinks before it disappears
+    const t = f.bob;
+    ctx.save(); ctx.translate(f.x, f.y);
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(0, 20, 22, 6, 0, 0, 6.29); ctx.fill();
+    // glass bowl with water
+    ctx.fillStyle = 'rgba(205, 238, 255, .55)'; ctx.beginPath(); ctx.arc(0, 0, 22, 0, 6.29); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.arc(0, 0, 22, 0, 6.29); ctx.clip();
+    ctx.fillStyle = 'rgba(90, 170, 232, .75)'; ctx.fillRect(-24, -6 + Math.sin(t) * 1.5, 48, 30);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(0, 0, 22, 0, 6.29); ctx.stroke();
+    // rim
+    ctx.fillStyle = 'rgba(225, 246, 255, .9)'; ctx.beginPath(); ctx.ellipse(0, -19, 13, 4, 0, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = '#8fc8e8'; ctx.lineWidth = 2; ctx.stroke();
+    // a little orange fish swimming back and forth
+    const fx = Math.sin(t * 0.7) * 7, fd = Math.cos(t * 0.7) >= 0 ? 1 : -1;
+    ctx.save(); ctx.translate(fx, 6); ctx.scale(fd, 1);
+    ctx.fillStyle = '#ff8f3f';
+    ctx.beginPath(); ctx.ellipse(0, 0, 7, 4.5, 0, 0, 6.29); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(-12, -4); ctx.lineTo(-12, 4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(3.5, -1, 1.1, 0, 6.29); ctx.fill();
+    ctx.restore();
+    // bubbles and a shine
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    ctx.beginPath(); ctx.arc(6, -4 - (t * 4) % 10, 1.8, 0, 6.29); ctx.fill();
+    ctx.beginPath(); ctx.arc(-9, -8, 3, 0, 6.29); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawCheese(c) {
+    if (c.life < 120 && Math.floor(c.life / 8) % 2) return;   // blinks before it disappears
+    ctx.save(); ctx.translate(c.x, c.y + Math.sin(c.bob) * 2);
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(0, 13, 20, 5, 0, 0, 6.29); ctx.fill();
+    ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.strokeStyle = '#c99300';
+    // front of the wedge
+    ctx.fillStyle = '#ffd23f';
+    ctx.beginPath(); ctx.moveTo(-20, 10); ctx.lineTo(20, 10); ctx.lineTo(20, -6); ctx.lineTo(-20, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // top
+    ctx.fillStyle = '#ffe680';
+    ctx.beginPath(); ctx.moveTo(-20, 2); ctx.lineTo(20, -6); ctx.lineTo(8, -15); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // holes
+    ctx.fillStyle = '#e0a800';
+    [[-9, 6, 3], [4, 5, 2.5], [13, 1, 2], [-1, -5, 2]].forEach(([hx, hy, hr]) => { ctx.beginPath(); ctx.arc(hx, hy, hr, 0, 6.29); ctx.fill(); });
+    ctx.restore();
+  }
+
+  function rr(x, y, w, h, r) {
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h);
+  }
+
+  function drawFurniture() {
+    FURNITURE[level].forEach(o => {
+      ctx.save();
+      // soft shadow
+      ctx.fillStyle = 'rgba(0,0,0,.2)';
+      if (o.r) { ctx.beginPath(); ctx.ellipse(o.x + 4, o.y + 6, o.r, o.r * .85, 0, 0, 6.29); ctx.fill(); }
+      else if (!o.deco) { rr(o.x + 4, o.y + 6, o.w, o.h, 8); ctx.fill(); }
+      switch (o.kind) {
+        case 'couch':
+          ctx.fillStyle = '#7a4fa0'; rr(o.x, o.y, o.w, o.h, 10); ctx.fill();
+          ctx.fillStyle = '#9b72c2';
+          for (let i = 0; i < 3; i++) { rr(o.x + 22 + i * 54, o.y + 6, 48, o.h - 12, 6); ctx.fill(); }
+          ctx.fillStyle = '#5e3a80'; rr(o.x, o.y, 18, o.h, 8); ctx.fill(); rr(o.x + o.w - 18, o.y, 18, o.h, 8); ctx.fill();
+          break;
+        case 'chair':
+          ctx.fillStyle = '#b5553c'; rr(o.x, o.y, o.w, o.h, 10); ctx.fill();
+          ctx.fillStyle = '#d9785c'; rr(o.x + 6, o.y + 14, o.w - 12, o.h - 28, 6); ctx.fill();
+          break;
+        case 'lamp':
+          ctx.fillStyle = '#e8d27a'; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 6.29); ctx.fill();
+          ctx.fillStyle = '#fff6c4'; ctx.beginPath(); ctx.arc(o.x, o.y, o.r * .45, 0, 6.29); ctx.fill();
+          break;
+        case 'tabletop':
+          ctx.fillStyle = 'rgba(120, 72, 34, .32)'; rr(o.x, o.y, o.w, o.h, 12); ctx.fill();
+          // glows when the kitty is standing on it
+          ctx.strokeStyle = cat.onTable ? '#fff27a' : 'rgba(80, 45, 20, .5)'; ctx.lineWidth = cat.onTable ? 5 : 3; ctx.stroke();
+          break;
+        case 'leg':
+          ctx.fillStyle = '#6b4423'; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 6.29); ctx.fill();
+          break;
+        case 'stool':
+          ctx.fillStyle = '#d98c3a'; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 6.29); ctx.fill();
+          ctx.strokeStyle = '#a8621f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(o.x, o.y, o.r * .6, 0, 6.29); ctx.stroke();
+          break;
+        case 'pot':
+          ctx.fillStyle = '#c96a3c'; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 6.29); ctx.fill();
+          ctx.fillStyle = '#5a3a22'; ctx.beginPath(); ctx.arc(o.x, o.y, o.r * .72, 0, 6.29); ctx.fill();
+          ctx.fillStyle = '#4caf50';
+          for (let i = 0; i < 5; i++) { const a = i * 1.26; ctx.beginPath(); ctx.ellipse(o.x + Math.cos(a) * 8, o.y + Math.sin(a) * 8, 9, 5, a, 0, 6.29); ctx.fill(); }
+          ctx.fillStyle = '#ff8fb1'; ctx.beginPath(); ctx.arc(o.x, o.y, 5, 0, 6.29); ctx.fill();
+          break;
+        case 'box':
+          ctx.fillStyle = '#c9a26b'; rr(o.x, o.y, o.w, o.h, 4); ctx.fill();
+          ctx.strokeStyle = '#8a6a3f'; ctx.lineWidth = 3; ctx.stroke();
+          ctx.fillStyle = '#e8d8b0';
+          if (o.w >= o.h) ctx.fillRect(o.x, o.y + o.h / 2 - 4, o.w, 8); else ctx.fillRect(o.x + o.w / 2 - 4, o.y, 8, o.h);
+          break;
+        case 'rock':
+          ctx.fillStyle = '#7d8290'; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 6.29); ctx.fill();
+          ctx.fillStyle = '#5f6370';
+          ctx.beginPath(); ctx.arc(o.x - o.r * .3, o.y - o.r * .2, o.r * .3, 0, 6.29); ctx.fill();
+          ctx.beginPath(); ctx.arc(o.x + o.r * .35, o.y + o.r * .3, o.r * .2, 0, 6.29); ctx.fill();
+          break;
+      }
+      ctx.restore();
+    });
+  }
+
+  // Lights out: everything is dark except a glowing circle around the kitty
+  const darkCv = document.createElement('canvas');
+  darkCv.width = W; darkCv.height = H;
+  const dctx = darkCv.getContext('2d');
+  function drawDark() {
+    dctx.globalCompositeOperation = 'source-over';
+    dctx.clearRect(0, 0, W, H);
+    dctx.fillStyle = 'rgba(6, 8, 22, 0.95)';
+    dctx.fillRect(0, 0, W, H);
+    dctx.globalCompositeOperation = 'destination-out';
+    const g = dctx.createRadialGradient(cat.x, cat.y, 70, cat.x, cat.y, 175);
+    g.addColorStop(0, 'rgba(0,0,0,1)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    dctx.fillStyle = g;
+    dctx.fillRect(0, 0, W, H);
+    ctx.drawImage(darkCv, 0, 0);
+    // the mouse's eyes shine in the dark (unless it's napping)
+    if (!mouse.hidden && !(mouse.dozing && mouse.look <= 0) && !(mouse.stun > 0)) {
+      ctx.fillStyle = '#fff27a';
+      ctx.beginPath(); ctx.arc(mouse.x + 21 * mouse.dir, mouse.y - 3, 3.2, 0, 6.29); ctx.fill();
+    }
+  }
+
+  function drawHand(h) {
+    // the human's arm reaches in from the edge, then pulls back after throwing
+    const prog = 1 - h.t / 70;
+    const ext = Math.sin(Math.min(1, prog) * Math.PI) * 70;
+    ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(h.ang);
+    // the witch's starry purple robe sleeve
+    ctx.fillStyle = '#5b2a8a'; ctx.fillRect(-90, -19, 80 + ext, 38);
+    ctx.fillStyle = '#ffd23f';
+    for (let sx = -80; sx < -14 + ext; sx += 26) drawStar(sx, (sx / 26) % 2 ? -6 : 7, 4.5);
+    // ruffled cuff
+    ctx.fillStyle = '#2b1a3f';
+    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(-9 + ext, -15 + i * 10, 6, 0, 6.29); ctx.fill(); }
+    ctx.fillStyle = '#e8b48a';
+    ctx.beginPath(); ctx.ellipse(ext + 14, 0, 20, 17, 0, 0, 6.29); ctx.fill(); // palm
+    ctx.beginPath(); ctx.ellipse(ext + 8, -17, 7, 10, -0.5, 0, 6.29); ctx.fill(); // thumb
+    // purple fingernails
+    ctx.fillStyle = '#9b4dff';
+    ctx.beginPath(); ctx.arc(ext + 31, -7, 2.6, 0, 6.29); ctx.arc(ext + 33, 0, 2.6, 0, 6.29); ctx.arc(ext + 31, 7, 2.6, 0, 6.29); ctx.fill();
+    if (h.t > 30) {
+      if (h.kind === 'potion') drawPotion(ext + 36, 0, 0);             // potion in hand
+      else drawYarn(ext + 34, 0, 13, 0, '#ffb547', '#c27c12', 1);      // yarn in hand
+    }
+    // magic sparkles around the witch's hand
+    ctx.fillStyle = '#fff27a';
+    for (let i = 0; i < 3; i++) { const a = h.t * 0.2 + i * 2.1; drawStar(ext + 14 + Math.cos(a) * 26, Math.sin(a) * 24, 3.5); }
+    ctx.restore();
+  }
+
+  function drawStar(x, y, r) {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * .45 : r;
+      ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    }
+    ctx.closePath(); ctx.fill();
+  }
+
+  function draw() {
+    drawFloor();
+    const drawYarns = () => yarns.forEach(y => {
+      if (y.swatted) {
+        // glowing ring = this yarn can stun the mouse
+        ctx.strokeStyle = 'rgba(255, 242, 122, .9)'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(y.x, y.y, y.r + 7 + Math.sin(y.spin * 3) * 2, 0, 6.29); ctx.stroke();
+      }
+      drawYarn(y.x, y.y, y.r, y.spin, y.c1, y.c2, Math.min(1, y.life / 40));
+    });
+    // draw the lower one last so they overlap nicely
+    const dark = LEVELS[level].dark;
+    const drawCheeses = () => { cheeses.forEach(drawCheese); fishbowls.forEach(drawFishbowl); potions.forEach(drawPotionPickup); apples.forEach(drawApple); };
+    if (!dark) { drawCheeses(); drawYarns(); }
+    const tbl = tableHere();
+    const catUp = cat.onTable || (cat.pounce > 0 && tbl && inRect(cat.x, cat.y, tbl, 30));
+    if (catUp) {
+      // kitty is on (or leaping over) the table: draw her above it
+      drawMouse(mouse.x, mouse.y, mouse.dir, mouse.step);
+      drawFurniture();
+      drawCat(cat.x, cat.y, cat.dir, cat.step);
+    } else {
+      if (cat.y < mouse.y) { drawCat(cat.x, cat.y, cat.dir, cat.step); drawMouse(mouse.x, mouse.y, mouse.dir, mouse.step); }
+      else { drawMouse(mouse.x, mouse.y, mouse.dir, mouse.step); drawCat(cat.x, cat.y, cat.dir, cat.step); }
+      drawFurniture();
+    }
+    if (dark) { drawDark(); drawCheeses(); drawYarns(); }   // smelly cheese and glow-in-the-dark yarn show in the dark
+    if (mouse.boost > 0 && !mouse.hidden) {
+      // speed lines behind a cheese-powered mouse
+      const sp = Math.hypot(mouse.vx, mouse.vy);
+      if (sp > 0.5) {
+        const ux = mouse.vx / sp, uy = mouse.vy / sp;
+        ctx.strokeStyle = 'rgba(255, 210, 63, .9)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+        for (let i = -1; i <= 1; i++) {
+          const len = i === 0 ? 30 : 20;
+          const bx = mouse.x - ux * 32 - uy * i * 10, by = mouse.y - uy * 32 + ux * i * 10;
+          ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx - ux * len, by - uy * len); ctx.stroke();
+        }
+      }
+    }
+    if (mouse.slow > 0 && !mouse.hidden) {
+      // purple magic swirling around the slowed-down mouse
+      for (let i = 0; i < 4; i++) {
+        const a = mouse.slow * 0.06 + i * 1.57;
+        ctx.fillStyle = i % 2 ? '#c9a2ff' : '#9b4dff';
+        drawStar(mouse.x + Math.cos(a) * 34, mouse.y + 2 + Math.sin(a) * 16, 7);
+      }
+    }
+    if (cat.boost > 0 && running) {
+      // blue speed lines behind a fish-powered kitty
+      const ux = cat.lastDx, uy = cat.lastDy;
+      ctx.strokeStyle = 'rgba(143, 227, 255, .9)'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      for (let i = -1; i <= 1; i++) {
+        const len = i === 0 ? 36 : 24;
+        const bx = cat.x - ux * 50 - uy * i * 14, by = cat.y + 8 - uy * 50 + ux * i * 14;
+        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx - ux * len, by - uy * len); ctx.stroke();
+      }
+    }
+    if (hand) drawHand(hand);
+    if (mouse.stun > 0) {
+      // stars circling the dizzy mouse
+      ctx.fillStyle = '#fff27a';
+      for (let i = 0; i < 3; i++) {
+        const a = mouse.stun * 0.12 + i * 2.09;
+        drawStar(mouse.x + 8 + Math.cos(a) * 22, mouse.y - 26 + Math.sin(a) * 7, 7);
+      }
+    }
+    particles.forEach(p => {
+      ctx.globalAlpha = Math.min(1, p.life / 30); ctx.fillStyle = p.c;
+      if (p.star) drawStar(p.x, p.y, p.r); else { ctx.beginPath(); ctx.arc(p.x, p.y, p.r * .6, 0, 6.29); ctx.fill(); }
+    });
+    ctx.globalAlpha = 1;
+    if (isSneaking()) {
+      ctx.font = '700 26px "Baloo 2", "Comic Sans MS", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 6; ctx.strokeStyle = '#1f3b4d';
+      ctx.strokeText('shh...', cat.x, cat.y - 62); ctx.fillStyle = '#fff'; ctx.fillText('shh...', cat.x, cat.y - 62);
+    }
+    if (running && !(mouse.stun > 0)) {
+      let tag = null, col = '#c9dbe6', size = 26;
+      if (mouse.alert > 0) { tag = '!'; col = '#ff5a5a'; size = 40; }
+      else if (mouse.dozing) {
+        if (mouse.look > 0) { tag = '👀'; size = 34; }
+        else if (mouse.warn > 0) { tag = '?'; col = '#fff27a'; size = 36; }
+        else tag = 'zzz';
+      }
+      if (tag) {
+        ctx.font = `700 ${size}px "Baloo 2", "Comic Sans MS", sans-serif`;
+        ctx.textAlign = 'center'; ctx.lineWidth = 6; ctx.strokeStyle = '#1f3b4d';
+        if (tag !== '👀') ctx.strokeText(tag, mouse.x + 8, mouse.y - 30);
+        ctx.fillStyle = col; ctx.fillText(tag, mouse.x + 8, mouse.y - 30);
+      }
+    }
+    if (cheer.t > 0) {
+      ctx.globalAlpha = Math.min(1, cheer.t / 20);
+      ctx.font = '800 64px "Baloo 2", "Comic Sans MS", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 10; ctx.strokeStyle = '#1f3b4d'; ctx.strokeText(cheer.text, W / 2, 90);
+      ctx.fillStyle = '#fff27a'; ctx.fillText(cheer.text, W / 2, 90);
+      ctx.globalAlpha = 1;
+    }
+    // finger target dot
+    if (running && target) {
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(target.x, target.y, 12, 0, 6.29); ctx.stroke();
+    }
+  }
+
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  // ---------- title screen ----------
+  const titleScreen = document.getElementById('titleScreen');
+  const gameWrap = document.getElementById('gameWrap');
+  const titleCv = document.getElementById('titleCv');
+  const tctx = titleCv.getContext('2d');
+  const reduceMotion = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
+
+  function showTitle() {
+    running = false; escaping = false; setSneak(false);
+    startScreen.hidden = false;   // the how-to-play card is ready for the next Start
+    levelScreen.hidden = true; retryScreen.hidden = true; endScreen.hidden = true;
+    // reset what the title drawing borrows so the parade looks normal
+    Object.assign(mouse, { hidden: false, stun: 0, dozing: false, look: 0, alert: 0, warn: 0 });
+    Object.assign(cat, { pounce: 0, iframes: 0, distract: 0, onTable: false, fromTable: false });
+    gameWrap.hidden = true;
+    titleScreen.hidden = false;
+    renderTitleBoard();
+    scrollTo(0, 0);
+    document.getElementById('titleStart').focus();
+  }
+  document.getElementById('titleStart').onclick = () => {
+    titleScreen.hidden = true;
+    gameWrap.hidden = false;
+    startScreen.hidden = false;
+    document.getElementById('startBtn').focus();
+  };
+
+  // ---------- dress-up closet ----------
+  // The look is a per-device preference, kept in this browser.
+  const FURS = {
+    orange: { name: 'Orange', body: '#ffb547', dark: '#e8892a', eye: '#2b3a1a', line: '#7a4a10' },
+    cream:  { name: 'Cream',  body: '#f1d3a6', dark: '#d0a36b', eye: '#2b3a1a', line: '#7a4a10' },
+    gray:   { name: 'Gray',   body: '#aab2c0', dark: '#7c8596', eye: '#203040', line: '#3c4450' },
+    black:  { name: 'Black',  body: '#3d3a45', dark: '#26232c', eye: '#ffd23f', line: '#d8d4e0' },
+    white:  { name: 'White',  body: '#f7f3ec', dark: '#dcd2c4', eye: '#3a6bd8', line: '#8a7a6a' },
+    pink:   { name: 'Pink',   body: '#ffa9cb', dark: '#e5719f', eye: '#2b1a2a', line: '#8a2a55' },
+    blue:   { name: 'Blue',   body: '#9fd0ff', dark: '#5f9be0', eye: '#1b2a4a', line: '#2a4a7a' },
+    purple: { name: 'Purple', body: '#c9a2ff', dark: '#9a6fe0', eye: '#2a1a4a', line: '#4a2a7a' },
+  };
+  const PATTERNS = { stripes: 'Stripes', spots: 'Spots', socks: 'White socks', plain: 'Plain' };
+  const ACCESSORIES = { none: 'None', bow: '🎀 Bow', hat: '🥳 Party hat', crown: '👑 Crown', collar: '🔔 Bell collar', shades: '😎 Shades', flower: '🌼 Flower' };
+  const OUTFITS = { none: 'None', pinkdress: '👗 Pink dress', bluedress: '👗 Blue dress', sundress: '🌻 Sunny dress', tux: '🤵 Tuxedo', bluesuit: '👔 Blue suit' };
+  let look = { fur: 'orange', pattern: 'stripes', outfit: 'none', acc: 'none' };
+  try {
+    const saved = JSON.parse(localStorage.getItem('kittyLook') || 'null');
+    if (saved && FURS[saved.fur]) look.fur = saved.fur;
+    if (saved && PATTERNS[saved.pattern]) look.pattern = saved.pattern;
+    if (saved && ACCESSORIES[saved.acc]) look.acc = saved.acc;
+    if (saved && OUTFITS[saved.outfit]) look.outfit = saved.outfit;
+  } catch (e) {}
+  function kittyLook() { return { ...FURS[look.fur], pattern: look.pattern, outfit: look.outfit, acc: look.acc }; }
+
+  const closet = document.getElementById('closet');
+  const closetCv = document.getElementById('closetCv');
+  const cctx = closetCv.getContext('2d');
+  function buildPicker(boxId, options, key, swatch) {
+    const box = document.getElementById(boxId);
+    const btns = Object.entries(options).map(([id, opt]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      if (swatch) { b.style.background = opt.body; b.setAttribute('aria-label', opt.name); b.title = opt.name; }
+      else b.textContent = opt;
+      b.addEventListener('click', () => {
+        look[key] = id;
+        try { localStorage.setItem('kittyLook', JSON.stringify(look)); } catch (e) {}
+        btns.forEach(([bid, bb]) => bb.setAttribute('aria-pressed', bid === look[key]));
+      });
+      return [id, b];
+    });
+    btns.forEach(([bid, bb]) => bb.setAttribute('aria-pressed', bid === look[key]));
+    box.replaceChildren(...btns.map(([, b]) => b));
+  }
+  buildPicker('furOpts', FURS, 'fur', true);
+  buildPicker('patOpts', PATTERNS, 'pattern', false);
+  buildPicker('outfitOpts', OUTFITS, 'outfit', false);
+  buildPicker('accOpts', ACCESSORIES, 'acc', false);
+  document.getElementById('dressBtn').onclick = () => {
+    titleScreen.hidden = true; closet.hidden = false; scrollTo(0, 0);
+    closet.querySelector('#furOpts button[aria-pressed="true"]')?.focus();
+  };
+  document.getElementById('closetDone').onclick = () => {
+    closet.hidden = true; titleScreen.hidden = false; scrollTo(0, 0);
+    document.getElementById('dressBtn').focus();
+  };
+
+  function drawCloset(now) {
+    const main = ctx; ctx = cctx;
+    const CW = 320, CH = 260;
+    ctx.fillStyle = '#c98b52'; ctx.fillRect(0, 0, CW, CH);
+    ctx.strokeStyle = 'rgba(90, 50, 20, .25)'; ctx.lineWidth = 2;
+    for (let y = 0; y < CH; y += 50) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(CW, y); ctx.stroke(); }
+    [[150, '#5aa3a8'], [128, '#f2e6c9'], [118, '#e86a6a'], [80, '#f2e6c9'], [70, '#5aa3a8']].forEach(([r, c]) => {
+      ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(CW / 2, 175, r, r * .42, 0, 0, 6.29); ctx.fill();
+    });
+    const t = now / 16.67;
+    ctx.save();
+    ctx.translate(CW / 2, 172);
+    ctx.scale(1.8, 1.8);
+    drawCat(0, 0, 1, t * 0.05);   // gentle idle sway
+    ctx.restore();
+    ctx = main;
+  }
+
+  function drawTitle(now) {
+    const main = ctx; ctx = tctx;   // reuse the game's drawing functions on the title canvas
+    const TW = 800, TH = 260;
+    // wooden floor with the edge of the rug along the bottom
+    ctx.fillStyle = '#c98b52'; ctx.fillRect(0, 0, TW, TH);
+    ctx.strokeStyle = 'rgba(90, 50, 20, .25)'; ctx.lineWidth = 2;
+    for (let y = 0; y < TH; y += 50) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(TW, y); ctx.stroke();
+      const off = (y / 50) % 2 ? 0 : 120;
+      for (let x = off; x < TW; x += 240) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 50); ctx.stroke(); }
+    }
+    ctx.fillStyle = '#f2e6c9'; ctx.fillRect(0, TH - 58, TW, 10);
+    ctx.fillStyle = '#5aa3a8'; ctx.fillRect(0, TH - 48, TW, 48);
+    // mouse hole
+    ctx.fillStyle = '#6b4a2e'; ctx.beginPath(); ctx.ellipse(110, 0, 42, 40, 0, 0, Math.PI); ctx.fill();
+    ctx.fillStyle = '#1a0f08'; ctx.beginPath(); ctx.ellipse(110, 0, 32, 30, 0, 0, Math.PI); ctx.fill();
+
+    // the chase: mouse in front, kitty behind, a yarn ball rolling after them
+    const t = now / 16.67;
+    const lap = 1250, ph = (t * 3.4 + 600) % lap;   // start mid-chase so both are on screen right away
+    const mx = ph - 200, kx = mx - 210;
+    const pp = ph > 900 && ph < 960 ? 1 - (ph - 900) / 60 : 0;   // a pounce partway across
+    drawYarn(kx - 150, 196, 16, t * 0.15, '#ff8fb1', '#d4527a', 1);
+    const saved = { pounce: cat.pounce, iframes: cat.iframes, distract: cat.distract };
+    cat.pounce = pp ? pp * POUNCE_TIME : 0; cat.iframes = 0; cat.distract = 0;
+    drawCat(kx, 160, 1, t * 0.25);
+    Object.assign(cat, saved);
+    drawMouse(mx, 182, 1, t * 0.6);
+    ctx.font = '800 34px "Baloo 2", "Comic Sans MS", sans-serif';
+    ctx.textAlign = 'center'; ctx.lineWidth = 6; ctx.strokeStyle = '#1f3b4d';
+    ctx.strokeText('!', mx + 8, 150); ctx.fillStyle = '#ff5a5a'; ctx.fillText('!', mx + 8, 150);
+    // twinkly stars
+    ctx.fillStyle = '#fff27a';
+    for (let i = 0; i < 6; i++) {
+      const s = 5 + 3 * Math.sin(t * 0.08 + i * 1.7);
+      if (s > 4) drawStar(70 + i * 135, 40 + (i % 2) * 34, s);
+    }
+    ctx = main;
+  }
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(3, (now - last) / 16.67); last = now;
+    if (!closet.hidden) {
+      drawCloset(reduceMotion ? 9000 : now);
+      requestAnimationFrame(loop);
+      return;
+    }
+    if (!titleScreen.hidden) {
+      drawTitle(reduceMotion ? 9000 : now);
+      requestAnimationFrame(loop);
+      return;
+    }
+    if (running) update(dt);
+    else if (escaping) updateEscape(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
