@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="A cartoon cat-and-mouse chase game for kids. Steer a kitty around cozy rooms to catch a sneaky mouse, with pounces, sneaking, bouncing yarn thrown by a witch, cheese, fish bowl, slow-motion, invisibility and rainbow speed potions, stamina apple power-ups, timed levels, dress-up outfits and a top-5 leaderboard. Bright, friendly arcade style.">
+<meta name="description" content="A cartoon cat-and-mouse chase game for kids. Steer a kitty around cozy rooms to catch a sneaky mouse, with pounces, sneaking, bouncing yarn thrown by a witch, cheese, fish bowl, slow-motion, invisibility, rainbow speed and sleeping potions, stamina apple power-ups, timed levels, dress-up outfits and a top-5 leaderboard. Bright, friendly arcade style.">
 <style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <title>Kitty Catch</title>
 
@@ -326,12 +326,15 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
   // (the kitty turns invisible: just an outline, and the mouse can't see her at all)
   const INVIS_TIME = 360;   // ~6 s of invisibility
   const TURBO_TIME = 300;   // ~5 s of rainbow speed
+  const SLEEP_TIME = 240;   // ~4 s of a sleeping mouse
   const RAINBOW = ['#ff4f5e', '#ff9f1c', '#ffe14d', '#5fd35f', '#4fa3ff', '#9b6bff'];
   const POTION_COLORS = {
     slow:  { glow: '201, 162, 255', bottle: '#7a2fd6', liquid: '#9b4dff', spark: '#c9a2ff' },
     invis: { glow: '143, 200, 255', bottle: '#1f62c9', liquid: '#4fa3ff', spark: '#8fc8ff' },
     // rainbow speed potion: like a fish bowl but MUCH faster, for whoever grabs it
     speed: { glow: '255, 190, 235', bottle: '#cfc8f5', liquid: 'rainbow', spark: 'rainbow' },
+    // pink sleeping potion: the mouse stops and takes a nap
+    sleep: { glow: '255, 170, 220', bottle: '#c93a8c', liquid: '#ff7fc8', spark: '#ffb3dd' },
   };
   // stamina apples: rare and extra strong. Only the kitty can eat one: she speeds up
   // AND the mouse slows down. The mouse doesn't eat apples.
@@ -632,7 +635,7 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
       tries++;
     } while ((Math.hypot(mouse.x - cat.x, mouse.y - cat.y) < 300 || solid().some(o => pushOut(mouse.x, mouse.y, 20, o))) && tries < 50);
     mouse.vx = mouse.vy = 0;
-    mouse.alert = 0; mouse.dozing = false; mouse.warn = 0; mouse.look = 0; mouse.stun = 0; mouse.boost = 0; mouse.turbo = 0;
+    mouse.alert = 0; mouse.dozing = false; mouse.warn = 0; mouse.look = 0; mouse.stun = 0; mouse.boost = 0; mouse.turbo = 0; mouse.sleep = 0;
   }
 
   // ---------- update ----------
@@ -712,7 +715,7 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
     if (v > maxV) { mouse.vx = mouse.vx / v * maxV; mouse.vy = mouse.vy / v * maxV; }
     // Sneaking: the mouse naps, but sometimes peeks around.
     // If it sees the kitty moving while it peeks, it wakes up and runs!
-    const frozen = sneaking && mouse.alert <= 0 && !(mouse.stun > 0);
+    const frozen = sneaking && mouse.alert <= 0 && !(mouse.stun > 0) && !(mouse.sleep > 0);
     if (frozen && !mouse.dozing) { mouse.dozing = true; mouse.peekTimer = Math.max(40, 70 + Math.random() * 120 - level * 12 - (round - 1) * 20); mouse.warn = 0; mouse.look = 0; }
     if (!frozen) { mouse.dozing = false; mouse.warn = 0; mouse.look = 0; }
     if (frozen) {
@@ -739,6 +742,7 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
     if (mouse.slow > 0) mouse.slow -= dt;
     if (mouse.turbo > 0) mouse.turbo -= dt;
     if (mouse.stun > 0) { mouse.stun -= dt; mouse.vx = 0; mouse.vy = 0; }   // dizzy, can't run
+    if (mouse.sleep > 0) { mouse.sleep -= dt; mouse.vx = 0; mouse.vy = 0; }   // fast asleep
     mouse.x = clamp(mouse.x + mouse.vx * dt, 25, W - 25);
     mouse.y = clamp(mouse.y + mouse.vy * dt, 25, H - 25);
     if (Math.abs(mouse.vx) > 0.2) mouse.dir = mouse.vx > 0 ? 1 : -1;
@@ -777,7 +781,7 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
         else if (edge === 2) { hx = 120 + Math.random() * (W - 240); hy = 0; ang = Math.PI / 2; }
         else { hx = 120 + Math.random() * (W - 240); hy = H; ang = -Math.PI / 2; }
         hand = { x: hx, y: hy, ang: ang + (Math.random() - 0.5) * 1.1, t: 70 };
-        if (wantPotion) { hand.kind = 'potion'; hand.potion = ['invis', 'slow', 'speed'][Math.floor(Math.random() * 3)]; potionTimer = 900 + Math.random() * 360; }
+        if (wantPotion) { hand.kind = 'potion'; hand.potion = ['invis', 'slow', 'speed', 'sleep'][Math.floor(Math.random() * 4)]; potionTimer = 900 + Math.random() * 360; }
         else throwTimer = yl.every * (0.7 + Math.random() * 0.6);
       }
     }
@@ -913,6 +917,10 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
           // rainbow: super speed for the kitty
           cat.turbo = TURBO_TIME;
           cheer = { text: 'RAINBOW SPEED! 🌈', t: 90 };
+        } else if (pt.kind === 'sleep') {
+          // pink: the mouse falls asleep right where it is
+          mouse.sleep = SLEEP_TIME; mouse.alert = 0; mouse.vx = 0; mouse.vy = 0;
+          cheer = { text: 'Sleepy mouse! 😴', t: 90 };
         } else {
           // purple: the mouse goes slow-motion
           mouse.slow = SLOW_TIME;
@@ -1203,7 +1211,7 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
       // dizzy X eye
       ctx.strokeStyle = '#222'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(18, -6); ctx.lineTo(24, 0); ctx.moveTo(24, -6); ctx.lineTo(18, 0); ctx.stroke();
-    } else if (mouse.dozing && mouse.look <= 0) {
+    } else if (mouse.sleep > 0 || (mouse.dozing && mouse.look <= 0)) {
       // sleepy closed eye
       ctx.strokeStyle = '#222'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(21, -4, 3, 0.2, Math.PI - 0.2); ctx.stroke();
@@ -1423,7 +1431,7 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
     dctx.fillRect(0, 0, W, H);
     ctx.drawImage(darkCv, 0, 0);
     // the mouse's eyes shine in the dark (unless it's napping)
-    if (!mouse.hidden && !(mouse.dozing && mouse.look <= 0) && !(mouse.stun > 0)) {
+    if (!mouse.hidden && !(mouse.dozing && mouse.look <= 0) && !(mouse.stun > 0) && !(mouse.sleep > 0)) {
       ctx.fillStyle = '#fff27a';
       ctx.beginPath(); ctx.arc(mouse.x + 21 * mouse.dir, mouse.y - 3, 3.2, 0, 6.29); ctx.fill();
     }
@@ -1557,7 +1565,8 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
     }
     if (running && !(mouse.stun > 0)) {
       let tag = null, col = '#c9dbe6', size = 26;
-      if (mouse.alert > 0) { tag = '!'; col = '#ff5a5a'; size = 40; }
+      if (mouse.sleep > 0) { tag = ['z', 'zz', 'zzz'][Math.floor(mouse.sleep / 20) % 3]; col = '#ffb3dd'; size = 34; }   // snoring
+      else if (mouse.alert > 0) { tag = '!'; col = '#ff5a5a'; size = 40; }
       else if (mouse.dozing) {
         if (mouse.look > 0) { tag = '👀'; size = 34; }
         else if (mouse.warn > 0) { tag = '?'; col = '#fff27a'; size = 36; }
