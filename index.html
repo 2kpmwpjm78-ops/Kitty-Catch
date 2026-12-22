@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="A cartoon cat-and-mouse chase game for kids. Steer a kitty around cozy rooms to catch a sneaky mouse, with pounces, sneaking, bouncing yarn thrown by a witch, cheese, fish bowl, slow-motion and invisibility potion and stamina apple power-ups, timed levels, dress-up outfits and a top-5 leaderboard. Bright, friendly arcade style.">
+<meta name="description" content="A cartoon cat-and-mouse chase game for kids. Steer a kitty around cozy rooms to catch a sneaky mouse, with pounces, sneaking, bouncing yarn thrown by a witch, cheese, fish bowl, slow-motion, invisibility and rainbow speed potions, stamina apple power-ups, timed levels, dress-up outfits and a top-5 leaderboard. Bright, friendly arcade style.">
 <style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <title>Kitty Catch</title>
 
@@ -325,9 +325,13 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
   // potions come in two kinds: purple 'slow' (slow-motion mouse) and blue 'invis'
   // (the kitty turns invisible: just an outline, and the mouse can't see her at all)
   const INVIS_TIME = 360;   // ~6 s of invisibility
+  const TURBO_TIME = 300;   // ~5 s of rainbow speed
+  const RAINBOW = ['#ff4f5e', '#ff9f1c', '#ffe14d', '#5fd35f', '#4fa3ff', '#9b6bff'];
   const POTION_COLORS = {
     slow:  { glow: '201, 162, 255', bottle: '#7a2fd6', liquid: '#9b4dff', spark: '#c9a2ff' },
     invis: { glow: '143, 200, 255', bottle: '#1f62c9', liquid: '#4fa3ff', spark: '#8fc8ff' },
+    // rainbow speed potion: like a fish bowl but MUCH faster, for whoever grabs it
+    speed: { glow: '255, 190, 235', bottle: '#cfc8f5', liquid: 'rainbow', spark: 'rainbow' },
   };
   // stamina apples: rare and extra strong. Only the kitty can eat one: she speeds up
   // AND the mouse slows down. The mouse doesn't eat apples.
@@ -470,7 +474,7 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
     yarns = []; hand = null; throwTimer = YARN[level].every * 0.6;
     cheeses = []; cheeseTimer = 300;
     fishbowls = []; fishTimer = 600; cat.boost = 0;
-    potions = []; potionTimer = 720; mouse.slow = 0; cat.invis = 0;
+    potions = []; potionTimer = 720; mouse.slow = 0; cat.invis = 0; cat.turbo = 0;
     apples = []; appleTimer = 1200;
     particles = []; cheer = { text: level === 0 && round > 1 ? `Round ${round}!` : LEVELS[level].name, t: 90 };
     placeMouse();
@@ -628,7 +632,7 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
       tries++;
     } while ((Math.hypot(mouse.x - cat.x, mouse.y - cat.y) < 300 || solid().some(o => pushOut(mouse.x, mouse.y, 20, o))) && tries < 50);
     mouse.vx = mouse.vy = 0;
-    mouse.alert = 0; mouse.dozing = false; mouse.warn = 0; mouse.look = 0; mouse.stun = 0; mouse.boost = 0;
+    mouse.alert = 0; mouse.dozing = false; mouse.warn = 0; mouse.look = 0; mouse.stun = 0; mouse.boost = 0; mouse.turbo = 0;
   }
 
   // ---------- update ----------
@@ -638,7 +642,8 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
     if (timeLeft <= 0) { timeUp(); return; }
     // cat movement
     const sneaking = isSneaking();
-    const catSpeed = (sneaking ? 1.6 : 4.4 * (cat.boost > 0 ? 1.5 : 1)) * dt;   // fish bowl boost: 1.5x faster
+    // rainbow speed potion: 2.2x faster; fish bowl or apple boost: 1.5x faster
+    const catSpeed = (sneaking ? 1.6 : 4.4 * (cat.turbo > 0 ? 2.2 : cat.boost > 0 ? 1.5 : 1)) * dt;
     let dx = 0, dy = 0;
     if (keys.ArrowLeft) dx -= 1;
     if (keys.ArrowRight) dx += 1;
@@ -684,7 +689,7 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
     if (cat.cool > 0) { cat.cool -= dt; if (cat.cool <= 0) pounceBtn.classList.remove('resting'); }
 
     // mouse AI: run away from cat, wander a bit, steer off the walls
-    const ms = (mouseBase + LEVELS[level].speed + (round - 1) * 0.5) * (mouse.boost > 0 ? 1.5 : 1) * (mouse.slow > 0 ? 0.5 : 1);
+    const ms = (mouseBase + LEVELS[level].speed + (round - 1) * 0.5) * (mouse.turbo > 0 ? 2 : mouse.boost > 0 ? 1.5 : 1) * (mouse.slow > 0 ? 0.5 : 1);
     let ax = 0, ay = 0;
     const cx = mouse.x - cat.x, cy = mouse.y - cat.y, cd = Math.hypot(cx, cy) || 1;
     if (mouse.alert > 0) mouse.alert -= dt;
@@ -703,7 +708,7 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
     if (mouse.y > H - m) ay -= (mouse.y - (H - m)) / m * 1.8;
     mouse.vx += ax * 0.35 * dt; mouse.vy += ay * 0.35 * dt;
     const v = Math.hypot(mouse.vx, mouse.vy);
-    const maxV = ((seen && cd < 260) || mouse.alert > 0 || mouse.boost > 0) ? ms : snack ? ms * 0.7 : ms * 0.45;
+    const maxV = ((seen && cd < 260) || mouse.alert > 0 || mouse.boost > 0 || mouse.turbo > 0) ? ms : snack ? ms * 0.7 : ms * 0.45;
     if (v > maxV) { mouse.vx = mouse.vx / v * maxV; mouse.vy = mouse.vy / v * maxV; }
     // Sneaking: the mouse naps, but sometimes peeks around.
     // If it sees the kitty moving while it peeks, it wakes up and runs!
@@ -732,6 +737,7 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
     }
     if (mouse.boost > 0) mouse.boost -= dt;
     if (mouse.slow > 0) mouse.slow -= dt;
+    if (mouse.turbo > 0) mouse.turbo -= dt;
     if (mouse.stun > 0) { mouse.stun -= dt; mouse.vx = 0; mouse.vy = 0; }   // dizzy, can't run
     mouse.x = clamp(mouse.x + mouse.vx * dt, 25, W - 25);
     mouse.y = clamp(mouse.y + mouse.vy * dt, 25, H - 25);
@@ -771,7 +777,7 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
         else if (edge === 2) { hx = 120 + Math.random() * (W - 240); hy = 0; ang = Math.PI / 2; }
         else { hx = 120 + Math.random() * (W - 240); hy = H; ang = -Math.PI / 2; }
         hand = { x: hx, y: hy, ang: ang + (Math.random() - 0.5) * 1.1, t: 70 };
-        if (wantPotion) { hand.kind = 'potion'; hand.potion = Math.random() < 0.5 ? 'invis' : 'slow'; potionTimer = 900 + Math.random() * 360; }
+        if (wantPotion) { hand.kind = 'potion'; hand.potion = ['invis', 'slow', 'speed'][Math.floor(Math.random() * 3)]; potionTimer = 900 + Math.random() * 360; }
         else throwTimer = yl.every * (0.7 + Math.random() * 0.6);
       }
     }
@@ -853,6 +859,7 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
     // fish bowls
     if (cat.boost > 0) cat.boost -= dt;
     if (cat.invis > 0) cat.invis -= dt;
+    if (cat.turbo > 0) cat.turbo -= dt;
     fishTimer -= dt;
     if (fishTimer <= 0) {
       fishTimer = 720 + Math.random() * 360;
@@ -902,6 +909,10 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
           // blue: invisible kitty! the mouse forgets she's there
           cat.invis = INVIS_TIME; mouse.alert = 0;
           cheer = { text: 'Invisible kitty! 💙', t: 90 };
+        } else if (pt.kind === 'speed') {
+          // rainbow: super speed for the kitty
+          cat.turbo = TURBO_TIME;
+          cheer = { text: 'RAINBOW SPEED! 🌈', t: 90 };
         } else {
           // purple: the mouse goes slow-motion
           mouse.slow = SLOW_TIME;
@@ -910,12 +921,18 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
         const sc = POTION_COLORS[pt.kind || 'slow'].spark;
         for (let i = 0; i < 24; i++) {
           const a = Math.random() * 6.28, s = 2 + Math.random() * 3;
-          particles.push({ x: pt.x, y: pt.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 2, life: 60, c: i % 2 ? sc : '#fff27a', star: true, r: 6 + Math.random() * 5 });
+          particles.push({ x: pt.x, y: pt.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 2, life: 60, c: sc === 'rainbow' ? RAINBOW[i % RAINBOW.length] : i % 2 ? sc : '#fff27a', star: true, r: 6 + Math.random() * 5 });
         }
       } else if (!mouse.hidden && Math.hypot(mouse.x - pt.x, mouse.y - pt.y) < 26) {
-        // the mouse knocks it over: no magic for the mouse
         pt.life = 0;
-        cheer = { text: 'Spilled! The magic fizzled.', t: 70 };
+        if (pt.kind === 'speed') {
+          // like a fish bowl: the rainbow speed works for the mouse too!
+          mouse.turbo = TURBO_TIME;
+          cheer = { text: 'Uh oh! Rainbow-speed mouse!', t: 80 };
+        } else {
+          // the mouse knocks it over: no magic for the mouse
+          cheer = { text: 'Spilled! The magic fizzled.', t: 70 };
+        }
       }
     });
     potions = potions.filter(pt => pt.life > 0);
@@ -1222,7 +1239,13 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 4, 28, 0, 6.29); ctx.fill();
     ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(0, 17, 13, 4, 0, 0, 6.29); ctx.fill();
     ctx.fillStyle = pc.bottle; ctx.beginPath(); ctx.arc(0, 4, 12, 0, 6.29); ctx.fill();             // bottle
-    ctx.fillStyle = pc.liquid; ctx.beginPath(); ctx.arc(0, 6, 9, 0, 6.29); ctx.fill();              // potion
+    if (pc.liquid === 'rainbow') {
+      // shimmering rainbow stripes that slide as it wobbles
+      const lg = ctx.createLinearGradient(-9, -3 + Math.sin(wob) * 4, 9, 15 - Math.sin(wob) * 4);
+      RAINBOW.forEach((c, i) => lg.addColorStop(i / (RAINBOW.length - 1), c));
+      ctx.fillStyle = lg;
+    } else ctx.fillStyle = pc.liquid;
+    ctx.beginPath(); ctx.arc(0, 6, 9, 0, 6.29); ctx.fill();                                          // potion
     ctx.fillStyle = pc.bottle; ctx.fillRect(-4, -14, 8, 9);                                          // neck
     ctx.fillStyle = '#a8713f'; ctx.fillRect(-5, -19, 10, 6);                                          // cork
     ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.ellipse(-5, 0, 2.5, 4.5, -0.4, 0, 6.29); ctx.fill();
@@ -1470,15 +1493,16 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
       drawFurniture();
     }
     if (dark) { drawDark(); drawCheeses(); drawYarns(); }   // smelly cheese and glow-in-the-dark yarn show in the dark
-    if (mouse.boost > 0 && !mouse.hidden) {
-      // speed lines behind a cheese-powered mouse
+    if ((mouse.boost > 0 || mouse.turbo > 0) && !mouse.hidden) {
+      // speed lines behind a boosted mouse (rainbow ones for rainbow speed)
       const sp = Math.hypot(mouse.vx, mouse.vy);
       if (sp > 0.5) {
-        const ux = mouse.vx / sp, uy = mouse.vy / sp;
-        ctx.strokeStyle = 'rgba(255, 210, 63, .9)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-        for (let i = -1; i <= 1; i++) {
+        const ux = mouse.vx / sp, uy = mouse.vy / sp, rb = mouse.turbo > 0;
+        ctx.lineWidth = 3; ctx.lineCap = 'round';
+        for (let i = rb ? -2 : -1; i <= (rb ? 2 : 1); i++) {
+          ctx.strokeStyle = rb ? RAINBOW[i + 2] : 'rgba(255, 210, 63, .9)';
           const len = i === 0 ? 30 : 20;
-          const bx = mouse.x - ux * 32 - uy * i * 10, by = mouse.y - uy * 32 + ux * i * 10;
+          const bx = mouse.x - ux * 32 - uy * i * 8, by = mouse.y - uy * 32 + ux * i * 8;
           ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx - ux * len, by - uy * len); ctx.stroke();
         }
       }
@@ -1491,7 +1515,17 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
         drawStar(mouse.x + Math.cos(a) * 34, mouse.y + 2 + Math.sin(a) * 16, 7);
       }
     }
-    if (cat.boost > 0 && running) {
+    if (cat.turbo > 0 && running) {
+      // a long rainbow trail behind a rainbow-speed kitty
+      const ux = cat.lastDx, uy = cat.lastDy;
+      ctx.lineWidth = 5; ctx.lineCap = 'round';
+      RAINBOW.forEach((c, k) => {
+        const i = k - 2.5;
+        const bx = cat.x - ux * 72 - uy * i * 7, by = cat.y + 8 - uy * 72 + ux * i * 7;   // starts behind her tail
+        ctx.strokeStyle = c;
+        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx - ux * 60, by - uy * 60); ctx.stroke();
+      });
+    } else if (cat.boost > 0 && running) {
       // blue speed lines behind a fish-powered kitty
       const ux = cat.lastDx, uy = cat.lastDy;
       ctx.strokeStyle = 'rgba(143, 227, 255, .9)'; ctx.lineWidth = 4; ctx.lineCap = 'round';

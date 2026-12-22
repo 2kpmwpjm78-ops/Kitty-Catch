@@ -32,7 +32,8 @@ python3 -m http.server 8000
 - **Kitchen table:** pounce up onto it; catches from the table are worth double.
 - **The witch** throws yarn (distracts the kitty; swat it mid-pounce to stun the mouse for
   double points) and **magic potions**: purple makes the mouse slow-motion, blue turns the kitty invisible
-  (just an outline, and the mouse can't see her).
+  (just an outline, and the mouse can't see her), and rainbow gives super speed to whoever
+  grabs it.
 - **Power-ups on the floor:** cheese (the mouse wants it), fish bowls (speed for whoever grabs
   it) and stamina apples (kitty speeds up *and* the mouse slows down).
 - **Dress-up closet:** fur color, pattern, outfit (dresses and suits) and accessories.
