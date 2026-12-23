@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="A cartoon cat-and-mouse chase game for kids. Steer a kitty around cozy rooms to catch a sneaky mouse, with pounces, sneaking, bouncing yarn thrown by a witch, cheese, fish bowl, slow-motion, invisibility, rainbow speed and sleeping potions, stamina apple power-ups, timed levels, dress-up outfits and a top-5 leaderboard. Bright, friendly arcade style.">
+<meta name="description" content="A cartoon cat-and-mouse chase game for kids. Steer a kitty around cozy rooms to catch a sneaky mouse, with pounces, sneaking, bouncing yarn thrown by a witch, cheese, fish bowl, slow-motion, invisibility, rainbow speed, sleeping and golden all-in-one potions, stamina apple power-ups, timed levels, dress-up outfits and a top-5 leaderboard. Bright, friendly arcade style.">
 <style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <title>Kitty Catch</title>
 
@@ -327,6 +327,9 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
   const INVIS_TIME = 360;   // ~6 s of invisibility
   const TURBO_TIME = 300;   // ~5 s of rainbow speed
   const SLEEP_TIME = 240;   // ~4 s of a sleeping mouse
+  // which potion the witch throws: each kind twice, gold only once, so gold is the rarest
+  const POTION_BAG = ['invis', 'invis', 'slow', 'slow', 'speed', 'speed', 'sleep', 'sleep', 'gold'];
+  const GOLD = ['#fff6b0', '#ffd23f', '#e0a800', '#ffd23f', '#fff6b0'];
   const RAINBOW = ['#ff4f5e', '#ff9f1c', '#ffe14d', '#5fd35f', '#4fa3ff', '#9b6bff'];
   const POTION_COLORS = {
     slow:  { glow: '201, 162, 255', bottle: '#7a2fd6', liquid: '#9b4dff', spark: '#c9a2ff' },
@@ -335,6 +338,8 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
     speed: { glow: '255, 190, 235', bottle: '#cfc8f5', liquid: 'rainbow', spark: 'rainbow' },
     // pink sleeping potion: the mouse stops and takes a nap
     sleep: { glow: '255, 170, 220', bottle: '#c93a8c', liquid: '#ff7fc8', spark: '#ffb3dd' },
+    // gold: ALL the effects at once (rare!)
+    gold:  { glow: '255, 215, 90', bottle: '#b8860b', liquid: 'gold', spark: 'gold' },
   };
   // stamina apples: rare and extra strong. Only the kitty can eat one: she speeds up
   // AND the mouse slows down. The mouse doesn't eat apples.
@@ -781,7 +786,7 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
         else if (edge === 2) { hx = 120 + Math.random() * (W - 240); hy = 0; ang = Math.PI / 2; }
         else { hx = 120 + Math.random() * (W - 240); hy = H; ang = -Math.PI / 2; }
         hand = { x: hx, y: hy, ang: ang + (Math.random() - 0.5) * 1.1, t: 70 };
-        if (wantPotion) { hand.kind = 'potion'; hand.potion = ['invis', 'slow', 'speed', 'sleep'][Math.floor(Math.random() * 4)]; potionTimer = 900 + Math.random() * 360; }
+        if (wantPotion) { hand.kind = 'potion'; hand.potion = POTION_BAG[Math.floor(Math.random() * POTION_BAG.length)]; potionTimer = 900 + Math.random() * 360; }
         else throwTimer = yl.every * (0.7 + Math.random() * 0.6);
       }
     }
@@ -921,6 +926,11 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
           // pink: the mouse falls asleep right where it is
           mouse.sleep = SLEEP_TIME; mouse.alert = 0; mouse.vx = 0; mouse.vy = 0;
           cheer = { text: 'Sleepy mouse! 😴', t: 90 };
+        } else if (pt.kind === 'gold') {
+          // gold: every power at once! invisible + rainbow-fast kitty, and a sleepy, slow mouse
+          cat.invis = INVIS_TIME; cat.turbo = TURBO_TIME;
+          mouse.slow = SLOW_TIME; mouse.sleep = SLEEP_TIME; mouse.alert = 0; mouse.vx = 0; mouse.vy = 0;
+          cheer = { text: 'GOLDEN MAGIC! 🌟', t: 100 };
         } else {
           // purple: the mouse goes slow-motion
           mouse.slow = SLOW_TIME;
@@ -929,7 +939,7 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
         const sc = POTION_COLORS[pt.kind || 'slow'].spark;
         for (let i = 0; i < 24; i++) {
           const a = Math.random() * 6.28, s = 2 + Math.random() * 3;
-          particles.push({ x: pt.x, y: pt.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 2, life: 60, c: sc === 'rainbow' ? RAINBOW[i % RAINBOW.length] : i % 2 ? sc : '#fff27a', star: true, r: 6 + Math.random() * 5 });
+          particles.push({ x: pt.x, y: pt.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 2, life: 60, c: sc === 'rainbow' ? RAINBOW[i % RAINBOW.length] : sc === 'gold' ? (i % 2 ? '#ffd23f' : RAINBOW[i % RAINBOW.length]) : i % 2 ? sc : '#fff27a', star: true, r: 6 + Math.random() * 5 });
         }
       } else if (!mouse.hidden && Math.hypot(mouse.x - pt.x, mouse.y - pt.y) < 26) {
         pt.life = 0;
@@ -1247,7 +1257,12 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 4, 28, 0, 6.29); ctx.fill();
     ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(0, 17, 13, 4, 0, 0, 6.29); ctx.fill();
     ctx.fillStyle = pc.bottle; ctx.beginPath(); ctx.arc(0, 4, 12, 0, 6.29); ctx.fill();             // bottle
-    if (pc.liquid === 'rainbow') {
+    if (pc.liquid === 'gold') {
+      // shiny liquid gold with a moving gleam
+      const lg = ctx.createLinearGradient(-9 + Math.sin(wob) * 5, -3, 9 + Math.sin(wob) * 5, 15);
+      GOLD.forEach((c, i) => lg.addColorStop(i / (GOLD.length - 1), c));
+      ctx.fillStyle = lg;
+    } else if (pc.liquid === 'rainbow') {
       // shimmering rainbow stripes that slide as it wobbles
       const lg = ctx.createLinearGradient(-9, -3 + Math.sin(wob) * 4, 9, 15 - Math.sin(wob) * 4);
       RAINBOW.forEach((c, i) => lg.addColorStop(i / (RAINBOW.length - 1), c));
