@@ -17,7 +17,7 @@ h2{font-size:clamp(24px,3.4vw,32px);font-weight:800;line-height:1.1;margin:0 0 6
 h3{font-size:18px;font-weight:800;margin:0}
 p{margin:0;max-width:68ch}
 .soft{color:var(--soft);font-size:15px}
-#top{background:var(--sky);color:#fff;padding-top:26px}
+#top{background:var(--sky);color:#fff;padding-top:26px;overflow:clip}
 #total{font-size:clamp(60px,12vw,116px);font-weight:800;line-height:.95;margin:14px 0 6px;letter-spacing:-.02em}
 #total small{font-size:.34em;font-weight:600;letter-spacing:0;margin-left:.2em}
 #say{font-size:18px}#when{opacity:.88;margin-top:4px;font-size:15px}
@@ -26,7 +26,7 @@ p{margin:0;max-width:68ch}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:24px}
 .two b{display:block;font-size:clamp(26px,5vw,46px);font-weight:800;line-height:1.05}
 .two>:last-child{text-align:right}
-#scene{display:block;width:100%;height:clamp(230px,34vw,400px);margin-top:4px}
+#scene{display:block;width:100%;height:clamp(230px,34vw,400px);margin-top:22px;overflow:visible}
 .rot{transform-box:fill-box;transform-origin:center;animation:r var(--d,4s) linear infinite}
 @keyframes r{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.rot{animation:none}}
@@ -63,12 +63,12 @@ button{font:600 16px Overpass,Arial,sans-serif;min-height:44px;padding:4px 18px;
 label{display:block;margin-top:16px;font-weight:600}
 select{font:600 16px Overpass,Arial,sans-serif;min-height:44px;margin-left:6px;padding:4px 8px;border:1.5px solid var(--soft);border-radius:6px;background:var(--bg);color:var(--ink);max-width:100%}
 .gr h3{margin:26px 0 4px}
-.day{display:grid;grid-template-columns:6.2em minmax(0,1fr) 3.2em;gap:10px;align-items:center;width:100%;padding:3px 6px;margin:0 -6px;min-height:44px;background:none;color:var(--ink);border-radius:6px;text-align:left}
+.day{display:grid;grid-template-columns:6.2em minmax(0,1fr) 3.2em;gap:10px;align-items:center;width:calc(100% + 12px);padding:3px 6px;margin:0 -6px;min-height:44px;background:none;color:var(--ink);border-radius:6px;text-align:left}
 .day:hover{background:color-mix(in oklab,var(--n) 14%,transparent)}.day[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ink)}
 .day>:last-child{text-align:right}.day small{font-size:14px;font-weight:600}
 .cells{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;height:28px;align-items:center}
 .cells i{height:28px;border-radius:2px;background:var(--f)}.cells .sun{height:9px}.cells .no{background:none;border-bottom:1.5px dotted var(--soft);border-radius:0}
-.scale{display:grid;grid-template-columns:6.2em minmax(0,1fr) 3.2em;gap:10px;font-size:14px;color:var(--soft)}.scale div{position:relative;height:29px;font-weight:600;color:var(--ink)}.scale div span{position:absolute;left:var(--x);top:0;transform:translateX(-50%);white-space:nowrap}.scale div span::after{content:"";position:absolute;left:50%;top:22px;height:6px;border-left:1.5px solid var(--soft)}.scale div span:first-child{transform:none}.scale div span:first-child::after{left:0}.scale div span:last-child{transform:translateX(-100%)}.scale div span:last-child::after{left:auto;right:0}
+.scale{display:grid;grid-template-columns:6.2em minmax(0,1fr) 3.2em;gap:10px}.scale div{position:relative;height:29px;font-weight:600;color:var(--ink)}.scale div span{font-size:14px;position:absolute;left:var(--x);top:0;transform:translateX(-50%);white-space:nowrap}.scale div span::after{content:"";position:absolute;left:50%;top:22px;height:6px;border-left:1.5px solid var(--soft)}.scale div span:first-child{transform:none}.scale div span:first-child::after{left:0}.scale div span:last-child{transform:translateX(-100%)}.scale div span:last-child::after{left:auto;right:0}
 .key{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:12px;font-size:14px;color:var(--soft)}.key span{display:inline-flex;align-items:center;gap:7px}.key i{width:12px;height:22px;border-radius:2px;background:var(--f)}.key .sun{height:9px}.key .dash{width:22px;height:0;border-top:2.5px dashed var(--ink);background:none;border-radius:0}
 #hours{display:block;width:100%;height:280px;margin-top:14px;touch-action:pan-y}#hours text{font:13px Overpass,Arial,sans-serif;fill:var(--soft)}
 #read{min-height:3.2em;margin-top:6px;font-weight:600}
