@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>CCC wind: wind power near Contra Costa</title>
+<meta name="description" content="An estimate of how much power the wind farms near Contra Costa County are making, hour by hour, and which dark hours are windy.">
+<meta name="wind-data" content="https://raw.githubusercontent.com/2kpmwpjm78-ops/kitty-catch/wind-data/data.json">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1c1b);--ink:light-dark(#10302f,#eaf3ea);--soft:light-dark(#4b6462,#a9bfba);--line:light-dark(#d5dfd6,#2b4240);--track:light-dark(#e6ede2,#203634);
+--sky:light-dark(#0f5f66,#0a3b41);--n:light-dark(#5a8c1c,#7aa83a);--s:light-dark(#0a7ba6,#2f9fc4);--pop:light-dark(#c74a00,#ff8a45);--field:light-dark(#e9f2d8,#16302b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+.in{max-width:1160px;margin:auto;padding:0 max(4vw,16px)}
+h1{font-size:19px;font-weight:600;margin:0;line-height:1.3}
+h2{font-size:clamp(24px,3.4vw,32px);font-weight:800;line-height:1.1;margin:0 0 6px}
+h3{font-size:18px;font-weight:800;margin:0}
+p{margin:0;max-width:68ch}
+.soft{color:var(--soft);font-size:15px}
+#top{background:var(--sky);color:#fff;padding-top:26px}
+#total{font-size:clamp(60px,12vw,116px);font-weight:800;line-height:.95;margin:14px 0 6px;letter-spacing:-.02em}
+#total small{font-size:.34em;font-weight:600;letter-spacing:0;margin-left:.2em}
+#say{font-size:18px}#when{opacity:.88;margin-top:4px;font-size:15px}
+#warn{background:#fff;color:#8a2f00;font-weight:600;padding:10px 14px;border-radius:6px;margin-top:14px}
+[hidden]{display:none!important}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:24px}
+.two b{display:block;font-size:clamp(26px,5vw,46px);font-weight:800;line-height:1.05}
+.two>:last-child{text-align:right}
+#scene{display:block;width:100%;height:clamp(230px,34vw,400px);margin-top:4px}
+.rot{transform-box:fill-box;transform-origin:center;animation:r var(--d,4s) linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.rot{animation:none}}
+section{padding:clamp(30px,4vw,54px) 0}
+#bv{background:var(--field)}
+#bv .in{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:8px 36px;align-items:center}
+#bvn{font-size:clamp(46px,8vw,80px);font-weight:800;line-height:1;color:var(--pop);white-space:nowrap}
+#bvn small{font-size:.38em;font-weight:600}
+#draw{display:block;width:100%;height:270px;margin-top:16px}
+#draw text{font:13px Overpass,Arial,sans-serif;fill:var(--soft)}
+#pick{width:100%;height:44px;margin:0;accent-color:var(--pop);cursor:pointer}
+.bar{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;justify-content:space-between;min-height:46px}
+button{font:600 16px Overpass,Arial,sans-serif;min-height:44px;padding:4px 18px;border:0;border-radius:6px;background:var(--ink);color:var(--bg);cursor:pointer}
+:focus-visible{outline:3px solid var(--pop);outline-offset:2px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 48px;margin-top:22px}
+.gh{display:flex;justify-content:space-between;gap:12px;align-items:baseline;border-bottom:2px solid var(--ink);padding-bottom:6px}
+.f{padding:11px 0 12px;border-bottom:1px solid var(--line)}
+.f div{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.f .nm{font-weight:600}.f .mw{white-space:nowrap}.f .mw b{font-size:20px;font-weight:800}
+.tr{position:relative;height:12px;background:var(--track);border-radius:2px;margin:5px 0 4px}
+.tr i{position:absolute;inset:0 auto 0 0;border-radius:2px;background:var(--c)}
+.tr u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.f .soft{font-size:14px}
+#how{background:var(--field)}
+#how .cols p+p,#how li+li{margin-top:10px}#how ul{margin:8px 0 0;padding-left:20px}
+#how h3{margin-bottom:6px}
+#cc .in{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:14px 36px;align-items:center}
+#ccp{font-size:clamp(56px,10vw,104px);font-weight:800;line-height:1;white-space:nowrap}
+.cmp{margin:12px 0 0;display:grid;gap:10px}.cmp div{display:flex;justify-content:space-between;gap:12px;font-weight:600}.cmp i{display:block;height:22px;border-radius:2px;background:var(--c)}
+#ch{background:var(--field)}
+.nights{list-style:none;margin:16px 0 0;padding:0;border-top:2px solid var(--ink)}
+.nights li{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:2px 20px;padding:11px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.nights b{font-weight:600}.nights span{font-size:18px;font-weight:600}.nights .big{font-size:clamp(22px,3.6vw,30px);font-weight:800;line-height:1.2}
+label{display:block;margin-top:16px;font-weight:600}
+select{font:600 16px Overpass,Arial,sans-serif;min-height:44px;margin-left:6px;padding:4px 8px;border:1.5px solid var(--soft);border-radius:6px;background:var(--bg);color:var(--ink);max-width:100%}
+.gr h3{margin:26px 0 4px}
+.day{display:grid;grid-template-columns:6.2em minmax(0,1fr) 3.2em;gap:10px;align-items:center;width:100%;padding:3px 6px;margin:0 -6px;min-height:44px;background:none;color:var(--ink);border-radius:6px;text-align:left}
+.day:hover{background:color-mix(in oklab,var(--n) 14%,transparent)}.day[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ink)}
+.day>:last-child{text-align:right}.day small{font-size:14px;font-weight:600}
+.cells{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;height:28px;align-items:center}
+.cells i{height:28px;border-radius:2px;background:var(--f)}.cells .sun{height:9px}.cells .no{background:none;border-bottom:1.5px dotted var(--soft);border-radius:0}
+.scale{display:grid;grid-template-columns:6.2em minmax(0,1fr) 3.2em;gap:10px;font-size:14px;color:var(--soft)}.scale div{position:relative;height:29px;font-weight:600;color:var(--ink)}.scale div span{position:absolute;left:var(--x);top:0;transform:translateX(-50%);white-space:nowrap}.scale div span::after{content:"";position:absolute;left:50%;top:22px;height:6px;border-left:1.5px solid var(--soft)}.scale div span:first-child{transform:none}.scale div span:first-child::after{left:0}.scale div span:last-child{transform:translateX(-100%)}.scale div span:last-child::after{left:auto;right:0}
+.key{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:12px;font-size:14px;color:var(--soft)}.key span{display:inline-flex;align-items:center;gap:7px}.key i{width:12px;height:22px;border-radius:2px;background:var(--f)}.key .sun{height:9px}.key .dash{width:22px;height:0;border-top:2.5px dashed var(--ink);background:none;border-radius:0}
+#hours{display:block;width:100%;height:280px;margin-top:14px;touch-action:pan-y}#hours text{font:13px Overpass,Arial,sans-serif;fill:var(--soft)}
+#read{min-height:3.2em;margin-top:6px;font-weight:600}
+details{margin-top:14px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:right;padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}
+#cap{font-size:clamp(56px,10vw,104px);font-weight:800;line-height:1;white-space:nowrap}
+#ca .in{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:14px 36px;align-items:center}
+@media(max-width:640px){.day,.scale{grid-template-columns:4.4em minmax(0,1fr) 2.7em;gap:7px}.cells{gap:1px}.scale .w{display:none}.nights li{grid-template-columns:minmax(0,1fr)}#ca .in{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.cols,#cc .in,#bv .in{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<header id="top"><div class="in">
+<h1>Wind power near Contra Costa, estimated</h1>
+<div id="total" aria-live="polite">…</div>
+<p id="say">Loading the wind forecast.</p>
+<p id="when"></p>
+<p id="warn" hidden></p>
+<div class="two"><div>North of the river<b id="gn">…</b></div><div>Altamont Pass<b id="gs">…</b></div></div>
+</div>
+<svg id="scene" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Two ranges of green hills with the river between them. Each turbine stands for one farm."></svg>
+</header>
+<section id="ch"><div class="in">
+<h2>When to charge after dark</h2>
+<p>Hours when the sun is down and these farms are making enough to count as windy.</p>
+<ul class="nights" id="nights"></ul>
+<label>Count an hour as windy when nearby wind covers at least <select id="bar"><option value=".25">a quarter</option><option value=".5" selected>half</option><option value=".75">three quarters</option><option value="1">all</option></select> of Contra Costa’s use</label>
+<div class="gr"><h3>Coming up</h3><div class="scale" aria-hidden="true"></div><div id="next"></div><h3>Looking back</h3><div class="scale" aria-hidden="true"></div><div id="past"></div>
+<div class="key"><span><i style="--f:var(--n)"></i>Dark and windy</span><span><i style="--f:color-mix(in oklab,var(--n) 25%,var(--track))"></i>Dark, not windy enough</span><span><i class="sun" style="--f:var(--n)"></i>Sun is up</span></div>
+<p class="soft" style="margin-top:12px">The percentage is the farms’ whole-day output against the county’s use. Tap a day to see it hour by hour. All power on the grid mixes, so this shows when nearby wind is strong and doesn’t trace it to your batteries.</p></div>
+</div></section>
+<section id="dd"><div class="in">
+<h2 id="dh">Yesterday, hour by hour</h2>
+<p id="ds"></p>
+<svg id="hours" role="img" aria-label="Bars showing estimated output for each hour of the day"></svg>
+<div class="key"><span><i class="sun" style="width:16px;height:16px;--f:var(--n)"></i>North of the river</span><span><i class="sun" style="width:16px;height:16px;--f:var(--s)"></i>Altamont Pass</span><span><i class="dash"></i>Contra Costa’s use</span><span><i style="width:22px;height:16px;--f:var(--track)"></i>Sun is down</span></div>
+<p id="read" aria-live="polite"></p>
+<div class="bar"><button id="prev">Earlier day</button><button id="foll">Later day</button></div>
+<p class="soft" id="dn" style="margin-top:12px"></p>
+<details><summary>See the hours as a table</summary><div class="tw"><table id="tb"></table></div></details>
+</div></section>
+<section id="ca" style="padding-top:0"><div class="in"><div id="cap">–</div><div><h2>Of the state grid’s wind power</h2><p id="cat"></p>
+<div class="cmp" id="cab"><div><span>These 17 farms, average</span><span id="caf"></span></div><i id="cafb" style="--c:var(--n)"></i><div><span>All wind on the state grid, average</span><span id="cag"></span></div><i style="--c:var(--ink)"></i></div>
+<p class="soft" style="margin-top:12px" id="can"></p></div></div></section>
+<section id="bv"><div class="in"><div id="bvn">…</div><div><h2>Buena Vista</h2><p id="bvt"></p></div></div></section>
+<section id="cc"><div class="in"><div id="ccp">…</div><div><h2>Of Contra Costa’s power use</h2><p id="cct"></p>
+<div class="cmp"><div><span>Wind from all 17 farms</span><span id="cw"></span></div><i id="cwb" style="--c:var(--n)"></i><div><span>Contra Costa County, estimated use</span><span id="cu"></span></div><i id="cub" style="--c:var(--ink)"></i></div>
+<p class="soft" style="margin-top:12px" id="ccn"></p></div></div></section>
+<section style="padding-top:0"><div class="in">
+<h2>Pick any moment</h2>
+<p class="soft">Estimated megawatts from all the farms together, for as long as the forecast runs. The dashed line is Contra Costa’s estimated use.</p>
+<svg id="draw" role="img" aria-label="Chart of estimated output over the coming week"></svg>
+<input id="pick" type="range" aria-label="Choose a time">
+<div class="bar"><p id="picked"></p><button id="now" hidden>Back to now</button></div>
+</div></section>
+<section style="padding-top:0"><div class="in">
+<h2>Farm by farm</h2>
+<p class="soft">The bar is how much of its maximum each farm is making. The upright line marks what it averaged over a recent year, from power plant filings.</p>
+<div class="cols"><div id="ln"></div><div id="ls"></div></div>
+</div></section>
+<section id="how"><div class="in">
+<h2>How far to trust this</h2>
+<p>No farm here publishes its live output, so every number is worked out from the wind. The totals should land closer to the truth than any single farm.</p>
+<div class="cols">
+<div><h3>How it works</h3>
+<ul><li>The National Weather Service forecasts the wind for each hour at 12 spots on these hills. The page reads between the hours, so it moves with the clock.</li>
+<li>That wind is for 33 feet up. Turbine hubs here are about 165 to 345 feet up, where it blows harder, so the page raises it by roughly a quarter to two fifths.</li>
+<li>Each farm's turbine size, count and height turn that wind into megawatts, less a share for farms' own losses and turbines being serviced.</li>
+<li>Nobody publishes Contra Costa’s use live. The county used 8.0% of the power in PG&amp;E’s area in 2022, so the page takes 8.0% of the area’s use at the same hour. That hourly pattern is from the week of <span id="lw"></span>.</li>
+<li>Most turbines shut off to protect themselves when blade-height wind reaches about 56 mph, so a strong storm can lower the numbers.</li></ul></div>
+<div><h3>What was checked</h3>
+<ul><li>For a year with ground wind averaging about 11 mph, which is an assumption, the method lands within 15% of the yearly output that most of the big farms reported.</li>
+<li>High Winds, EDF Windfarm V, Golden Hills North, Diablo Winds and the two small valley sites reported well below that, so they are scaled down to match.</li>
+<li>The page can't see repairs, or a farm told to cut back because the grid has too much power.</li>
+<li>County use could easily be 10% to 15% off. Rainy days run higher around midday than sunny ones, because rooftop solar makes less.</li></ul></div>
+<div><h3>What is left out</h3>
+<ul><li>Solar, and wind farms anywhere else in the state, except in the state grid’s wind total.</li>
+<li>Sand Hill and Rooney Ranch, which are planned. Nothing found shows either one built.</li>
+<li>Mulqueeney Ranch in the Altamont, 80 MW. It was due to start in November 2026, and nothing found confirms that it has.</li>
+<li>Retired farms.</li></ul></div>
+<div><h3>Past days</h3>
+<ul><li>A past day uses the newest wind forecast made before each hour, which the page keeps for two weeks. It is not a measurement of what the farms made.</li>
+<li id="old">December 27 to 3 PM on December 29 came before the page started keeping forecasts. Those hours use wind measured at Travis Air Force Base for the north farms and Byron airport for the Altamont. Both sit lower than the turbines, so they can miss wind on the hilltops. Three missing readings were filled in from the hours around them.</li>
+<li>The state grid’s wind total is measured, and comes in the next morning.</li></ul></div>
+<div><h3>Where the numbers come from</h3>
+<ul><li>Wind: <span id="src">National Weather Service</span></li>
+<li>Farm locations and status: Global Energy Monitor.</li>
+<li>Turbines and yearly output: federal power plant filings, read on GridInfo.</li>
+<li>County and PG&amp;E-area yearly use: California Energy Commission, 2022.</li>
+<li>PG&amp;E-area hourly use: U.S. Energy Information Administration, read off its chart.</li>
+<li>State grid wind: California ISO, Today’s Outlook.</li></ul></div>
+</div></div></section>
+<script>
+{
+// [MW, turbines, rotor m, hub m] per turbine type
+const FARMS=[
+ {id:'shiloh1',name:'Shiloh I',group:'n',wind:'shiloh-west',year:400,units:[[150,100,77,80]]},
+ {id:'shiloh2',name:'Shiloh II',group:'n',wind:'shiloh-east',year:369,units:[[150,75,92,80]]},
+ {id:'shiloh3',name:'Shiloh III',group:'n',wind:'shiloh-east',year:282,units:[[102.5,50,92,80]]},
+ {id:'shiloh4',name:'Shiloh IV',group:'n',wind:'shiloh-west',year:292.8,units:[[102.5,50,92,78.5]]},
+ {id:'solano',name:'Solano Wind (SMUD)',group:'n',wind:'solano-river',year:708.7,units:[[87,29,90,80],[128,55,90,80],[85.5,19,150,105]]},
+ {id:'highwinds',scale:0.6,name:'High Winds',group:'n',wind:'high-winds',year:214.3,units:[[162,90,80,65]]},
+ {id:'mont2',name:'Montezuma II',group:'n',wind:'montezuma-south',year:195.8,units:[[78.2,34,101,80]]},
+ {id:'mont1',name:'Montezuma I',group:'n',wind:'high-winds',year:95.5,units:[[36.8,16,101,80]]},
+ {id:'edf5',scale:0.6,name:'EDF Windfarm V',group:'n',wind:'montezuma-south',year:22.9,units:[[15.5,10,77,80]]},
+ {id:'buena',name:'Buena Vista',group:'s',wind:'buena-vista',year:96.1,units:[[38,38,61.4,60]]},
+ {id:'goldenhills',name:'Golden Hills',group:'s',wind:'golden-hills',year:253.3,units:[[85.9,48,100,80]]},
+ {id:'vasco',name:'Vasco Winds',group:'s',wind:'vasco',year:233.7,units:[[78.2,34,101,80]]},
+ {id:'summit',name:'Summit Winds',group:'s',wind:'summit',year:177.9,units:[[57.5,23,116,90]]},
+ {id:'ghn',scale:0.75,name:'Golden Hills North',group:'s',wind:'golden-hills-north',year:116.6,units:[[46,20,116,90]]},
+ {id:'diablo',scale:0.75,name:'Diablo Winds',group:'s',wind:'summit',year:30.5,units:[[18,31,47,50]]},
+ {id:'foundation',scale:0.5,name:'Foundation ST, Tracy',group:'s',wind:'tracy',year:2.4,units:[[2,2,61.4,55]]},
+ {id:'teichert',scale:0.5,name:'Teichert, Vernalis',group:'s',wind:'vernalis',year:1.6,units:[[1,1,77,80]]},
+];
+const MS=0.44704,SHEAR=0.14,WAKE=0.95,UPTIME=0.94,CP=0.42,CUTIN=3.5,CUTOUT=25;
+// wind varies across a farm and minute to minute, so average over a bell curve of speeds
+const BELL=[-2,-1.5,-1,-0.5,0,0.5,1,1.5,2].map(z=>[z,Math.exp(-z*z/2)]);
+const BSUM=BELL.reduce((a,b)=>a+b[1],0);
+const hubSpeed=(mph,hub)=>mph*MS*Math.pow(hub/10,SHEAR);
+function oneTurbine(v,mw,rotor){ // MW from one turbine at blade-height wind v (m/s)
+  if(v<CUTIN||v>=CUTOUT)return 0;
+  const w=v*WAKE;
+  return Math.min(mw,0.5*1.22*Math.PI*rotor*rotor/4*CP*w*w*w/1e6);
+}
+function farmMW(f,mph){
+  let total=0;
+  for(const [mw,n,rotor,hub] of f.units){
+    const v=hubSpeed(mph,hub),sd=0.6+0.08*v;let s=0;
+    for(const [z,w] of BELL)s+=w*oneTurbine(v+z*sd,mw/n,rotor);
+    total+=n*s/BSUM*UPTIME;
+  }
+  return total*(f.scale||1);
+}
+
+const $=id=>document.getElementById(id),TZ='America/Los_Angeles',H=36e5;
+const cap=f=>f.units.reduce((a,u)=>a+u[0],0);
+const fmt=(t,o)=>new Intl.DateTimeFormat('en-US',{timeZone:TZ,...o}).format(t);
+const clock=t=>fmt(t,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const r10=x=>x<20?Math.round(x):Math.round(x/10)*10, num=x=>x.toLocaleString('en-US');
+const NAMES={n:'North of the river',s:'Altamont Pass'};
+const SHARE=8337.8/104695;let LOAD={};
+let W={},start=0,end=0,issued=0,sel=null;
+const mphAt=(id,t)=>{const m=W[id],h=Math.floor(t/H)*H,x=(t-h)/H,a=m?.get(h);if(a===undefined)return null;if(!x)return a;const b=m.get(h+H);return b===undefined?null:a+(b-a)*x};
+const has=t=>FARMS.every(f=>mphAt(f.wind,t)!==null);
+// weekends and the New Year holiday use the quieter pattern
+const useAt=t=>{const at=z=>{const d=fmt(z,{weekday:'short'}),q=fmt(z,{month:'numeric',day:'numeric'}),a=LOAD[d==='Sat'||d==='Sun'||q==='1/1'||q==='12/25'?'weekend':'weekday'];return a[+fmt(z,{hour:'numeric',hourCycle:'h23'})]};
+ const b=Math.floor(t/H)*H,x=(t-b)/H;return (at(b)+(at(b+H)-at(b))*x)*SHARE};
+const out=(f,t,k=1)=>farmMW(f,mphAt(f.wind,t)*k);
+const sum=(g,t,k=1)=>FARMS.filter(f=>!g||f.group===g).reduce((a,f)=>a+out(f,t,k),0);
+const bladeMph=(f,t)=>{const m=f.units.reduce((a,u)=>u[0]>a[0]?u:a);return hubSpeed(mphAt(f.wind,t),m[3])/MS};
+const MAX=FARMS.reduce((a,f)=>a+cap(f),0),YEAR=FARMS.reduce((a,f)=>a+f.year,0)/8.76;
+
+// scene: one turbine per farm, taller for bigger farms
+const spot={shiloh4:[60,262],shiloh1:[125,240],edf5:[172,292],mont2:[235,276],highwinds:[265,222],mont1:[330,238],shiloh2:[395,218],solano:[455,284],shiloh3:[540,258],
+vasco:[735,205],summit:[800,232],buena:[868,190],diablo:[925,240],goldenhills:[985,205],ghn:[1060,228],foundation:[1120,300],teichert:[1168,318]};
+const mast=f=>{const [x,y]=spot[f.id],h=46+Math.sqrt(cap(f))*6.2,b=h*.56,c=f.id==='buena'?'#ff8a45':'#fff';
+const blade=a=>`<path d="M0 0Q${b*.09} ${-b*.3} 0 ${-b}Q${-b*.05} ${-b*.3} 0 0Z" fill="${c}" transform="rotate(${a})"/>`;
+return `<g transform="translate(${x} ${y})"><path d="M-2.6 8L-1.3 ${-h}h2.6L2.6 8Z" fill="#fff"/><path d="M.4 8L.2 ${-h}h1.1L2.6 8Z" fill="#a9c4bd"/><g transform="translate(0 ${-h})"><g class="rot" id="t-${f.id}"><circle r="${b}" fill="none"/>${[0,120,240].map(blade).join('')}</g><circle r="3.4" fill="#d9e6df"/></g>${f.id==='buena'?`<text x="0" y="28" text-anchor="middle" font-size="17" font-weight="800" fill="#fff">Buena Vista</text>`:''}</g>`};
+$('scene').innerHTML=`<defs><linearGradient id="h1a" x1="0" x2="1" y2="1"><stop stop-color="#8fbd3c"/><stop offset="1" stop-color="#4c7f22"/></linearGradient><linearGradient id="h2a" x1="0" x2="1" y2="1"><stop stop-color="#a6c94a"/><stop offset="1" stop-color="#568a27"/></linearGradient><linearGradient id="wa" x1="0" x2="0" y2="1"><stop stop-color="#8fd0d1"/><stop offset="1" stop-color="#2d8b95"/></linearGradient></defs>
+<path d="M330 330Q470 230 560 150Q596 112 622 148Q640 128 664 160Q740 240 900 330Z" fill="#1d7076"/><path d="M622 148Q640 128 664 160Q740 240 900 330H700Q660 220 622 148Z" fill="#186268"/>
+<path d="M0 262Q120 212 250 226T470 226Q560 250 650 345V400H0Z" fill="url(#h1a)"/><path d="M590 345Q690 180 800 206Q900 160 1000 198T1200 280V400H590Z" fill="url(#h1a)"/>
+<path d="M800 206Q900 160 1000 198T1200 280V400H900Q900 280 800 206Z" fill="#3f6f1d" opacity=".35"/>
+${FARMS.filter(f=>spot[f.id][1]<260).map(mast).join('')}
+<path d="M0 300Q150 258 300 288T560 372L540 400H0Z" fill="url(#h2a)"/><path d="M700 372Q900 292 1200 306V400H690Z" fill="url(#h2a)"/>
+${FARMS.filter(f=>spot[f.id][1]>=260).map(mast).join('')}
+<path d="M0 400V388Q300 384 500 372Q590 364 612 342Q636 334 662 344Q690 366 800 374Q1000 384 1200 386V400Z" fill="url(#wa)"/><path d="M560 382Q640 374 720 383Q640 380 560 382ZM330 393Q440 387 540 392Q440 391 330 393ZM800 392Q900 386 990 393Q900 390 800 392Z" fill="#d8f0ee"/>`;
+
+for(const g of ['n','s']){$('l'+g).innerHTML=`<div class="gh"><h3>${NAMES[g]}</h3><span class="soft" id="sum-${g}"></span></div>`+FARMS.filter(f=>f.group===g).sort((a,b)=>(b.id==='buena')-(a.id==='buena')||cap(b)-cap(a)).map(f=>`<div class="f" style="--c:var(--${f.id==='buena'?'pop':g})"><div><span class="nm">${f.name}</span><span class="mw"><b id="m-${f.id}"></b> of ${num(Math.round(cap(f)))} MW</span></div><div class="tr"><i id="b-${f.id}"></i><u style="left:${f.year/8.76/cap(f)*100}%"></u></div><div class="soft" id="w-${f.id}"></div></div>`).join('')}
+
+const one=x=>x<9.95?x.toFixed(1).replace('.0',''):String(Math.round(x));
+function paint(){
+ const now=Date.now(),t=sel??now,live=sel===null,age=(now-issued)/H,ok=has(t);
+ $('now').hidden=live;
+ const old=`The wind forecast behind this page was issued ${clock(issued)}`;
+ $('warn').hidden=age<30;
+ $('warn').textContent=now>end?`${old} and has run out, so there is no estimate for right now.`:`${old}, about ${age<36?'a day':Math.round(age/24)+' days'} ago, so treat these numbers as rougher.`;
+ if(!ok){$('total').textContent='No estimate';$('say').textContent='The forecast has run out. Pick an earlier time below, or come back once it has updated.';$('when').textContent='';for(const i of ['gn','gs','bvn'])$(i).textContent='–';$('bvt').textContent='';$('ccp').textContent='–';for(const i of ['cct','cw','cu','ccn'])$(i).textContent='';$('cwb').style.width=$('cub').style.width=0;$('picked').textContent='';for(const f of FARMS){$('m-'+f.id).textContent='–';$('b-'+f.id).style.width=0;$('w-'+f.id).textContent=''}$('sum-n').textContent=$('sum-s').textContent='';chart(null);return}
+ const n=r10(sum('n',t)),s=r10(sum('s',t)),all=n+s,ks=[.85,.92,1,1.08,1.15].map(k=>sum('',t,k));
+ const lo=r10(Math.min(...ks,all)),hi=r10(Math.max(...ks,all)),times=all/YEAR;
+ $('total').innerHTML=`${num(all)}<small>MW</small>`;
+ $('say').textContent=`${live?'About':'Expected: about'} ${Math.round(all/MAX*100)}% of the most these farms can make, and ${times>=1.15?`${times.toFixed(1)} times`:times<=.85?`only ${Math.round(times*100)}% of`:'close to'} their year-round average of ${num(r10(YEAR))} MW.`;
+ $('when').textContent=`${live?'Right now, ':''}${clock(t)}. If the wind is 15% off, the total would be ${num(lo)} to ${num(hi)} MW. Uses the forecast issued ${age<1.5?'within the last hour or so':age<30?Math.round(age)+' hours ago':clock(issued)}.`;
+ $('gn').textContent=num(n)+' MW';$('gs').textContent=num(s)+' MW';
+ $('sum-n').textContent=`about ${num(n)} MW`;$('sum-s').textContent=`about ${num(s)} MW`;
+ for(const f of FARMS){const m=out(f,t),c=cap(f),v=bladeMph(f,t);
+  $('m-'+f.id).textContent=one(m);$('b-'+f.id).style.width=m/c*100+'%';
+  $('w-'+f.id).textContent=`${Math.round(v)} mph at the blades`+(v>47?', some turbines may be shut off for high wind':v<8?', too light to turn most blades':'');
+  const e=$('t-'+f.id);e.style.setProperty('--d',Math.min(14,70/Math.max(v,3)).toFixed(1)+'s');e.style.animationPlayState=v<8?'paused':''}
+ const b=FARMS.find(f=>f.id==='buena'),m=out(b,t),v=Math.round(bladeMph(b,t));
+ $('bvn').innerHTML=`${one(m)}<small> MW</small>`;
+ $('bvt').textContent=`${live?'That is':'Expected to be'} about ${Math.round(m/38*100)}% of its 38 MW maximum, with about ${v} mph of wind at the blades.${v>47?' That is close to where its turbines shut off to protect themselves, so the real number could be much lower.':''} Its 38 turbines stand in the hills south of Byron and were refurbished in late 2025.`;
+ const u=useAt(t),ur=r10(u),pc=Math.round(all/ur*100),big=Math.max(all,ur),own=out(b,t)+out(FARMS.find(f=>f.id==='vasco'),t);
+ $('ccp').textContent=pc+'%';
+ $('cct').textContent=pc>103?`These farms ${live?'are making':'should make'} more than the whole county ${live?'is using':'would be using'}.`:pc>97?`These farms ${live?'are making':'should make'} about as much as the whole county ${live?'is using':'would be using'}.`:`These farms ${live?'are making':'should make'} about ${pc}% of what the whole county ${live?'is using':'would be using'}.`;
+ $('cw').textContent=num(all)+' MW';$('cu').textContent='about '+num(ur)+' MW';$('cwb').style.width=all/big*100+'%';$('cub').style.width=ur/big*100+'%';
+ $('ccn').textContent=`The power goes into the shared grid, so this compares amounts and doesn’t trace where the wind power goes. The two farms inside the county, Buena Vista and Vasco, make about ${Math.round(own/ur*100)}% of its use on their own.`;
+ $('picked').textContent=live?'Showing right now. Slide to see another time.':`Showing ${clock(t)}.`;
+ if(live)$('pick').value=Math.round((t-start)/9e5);
+ chart(t);
+}
+function chart(t){
+ const el=$('draw'),w=el.clientWidth,h=el.clientHeight,L=44,B=24,T=22;if(!w||!start)return;
+ const X=q=>L+(w-L-2)*(q-start)/(end-start),top=1400,Y=m=>h-B-(h-B-T)*m/top,q=[];for(let i=0;start+i*H<=end;i+=1)q.push(start+i*H);
+ const nn=q.map(z=>sum('n',z)),ss=q.map(z=>sum('s',z));
+ const line=a=>a.map((m,i)=>`${X(q[i]).toFixed(1)} ${Y(m).toFixed(1)}`),tot=nn.map((m,i)=>m+ss[i]),zero=nn.map(()=>0);
+ const area=(a,b,c)=>`<path d="M${line(a).join('L')}L${line(b).reverse().join('L')}Z" fill="${c}"/>`;
+ let g=[0,400,800,1200].map(m=>`<path d="M${L} ${Y(m)}H${w}" stroke="var(--line)"/><text x="${L-8}" y="${Y(m)+4}" text-anchor="end">${num(m)}</text>`).join('');
+ let days='';for(const z of q)if(fmt(z,{hour:'numeric',hour12:false}).startsWith('12')){days+=`<text x="${X(z)}" y="${h-5}" text-anchor="middle">${fmt(z,w<520?{weekday:'short'}:{weekday:'short',day:'numeric'})}</text>`}
+ const now=Date.now(),mark=(z,c,s)=>`<path d="M${X(z)} ${T-4}V${h-B}" stroke="${c}" stroke-width="2.5"/><text x="${Math.min(Math.max(X(z),L+4),w-70)}" y="13" style="fill:${c};font-weight:600">${s}</text>`;
+ el.innerHTML=g+area(nn,zero,'var(--n)')+area(tot,nn,'var(--s)')+days+['stroke="var(--bg)" stroke-width="4.5"','stroke="var(--ink)" stroke-width="2.2" stroke-dasharray="7 4"'].map(k=>`<path d="M${line(q.map(useAt)).join('L')}" fill="none" ${k}/>`).join('')+
+ (w>520?`<text x="${w-4}" y="${T+26}" text-anchor="end" style="fill:var(--s);font-weight:600">Altamont Pass, on top</text><text x="${w-4}" y="${T+46}" text-anchor="end" style="fill:var(--n);font-weight:600">North of the river, below</text>`:'')+
+ (now>=start&&now<=end&&sel===null?mark(now,'var(--pop)','Now'):'')+(t&&sel!==null?mark(t,'var(--pop)',num(r10(sum('',t)))+' MW'):'');
+}
+// sunrise and sunset for central Contra Costa, to within a minute or two
+const LAT=37.98,LON=-122.03,DAY=864e5,RAD=Math.PI/180;
+function sun(noon){const d=(noon-Date.UTC(2000,0,1,12))/DAY,M=(357.5291+.98560028*Math.round(d))*RAD;
+ const n=Math.round(d-.0009+LON/360),J=n+.0009-LON/360,m=(357.5291+.98560028*J)*RAD,C=1.9148*Math.sin(m)+.02*Math.sin(2*m)+.0003*Math.sin(3*m),l=m+(C+282.9372)*RAD;
+ const tr=J+.0053*Math.sin(m)-.0069*Math.sin(2*l),dec=Math.asin(Math.sin(l)*Math.sin(23.4397*RAD)),w=Math.acos((Math.sin(-.833*RAD)-Math.sin(LAT*RAD)*Math.sin(dec))/(Math.cos(LAT*RAD)*Math.cos(dec)))/(2*Math.PI);
+ const ms=x=>Date.UTC(2000,0,1,12)+x*DAY;return [ms(tr-w),ms(tr+w)]}
+const dkey=t=>new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).format(t);
+const midnight=k=>{const a=Date.parse(k+'T00:00:00-08:00');return dkey(a-H)===k?a-H:a}; // steps back an hour in summer time
+const shift=(k,n)=>dkey(Date.parse(k+'T20:00:00Z')+n*DAY);
+const GRID={};let days=[],day=null,READ=0;
+const hourAt=(k,h)=>{const t=midnight(k)+(h+.5)*H,ok=has(t);return {t:t-.5*H,n:ok?sum('n',t):null,s:ok?sum('s',t):null,all:ok?sum('',t):null,use:useAt(t),grid:GRID[k]?.[h]??null,dark:t<sun(midnight(k)+12*H)[0]||t>sun(midnight(k)+12*H)[1]}};
+const memo={};const dayOf=k=>memo[k]??=Array.from({length:24},(_,h)=>hourAt(k,h));
+const bar=()=>+$('bar').value,windy=x=>x.all!==null&&x.all/x.use>=bar();
+const tot=(a,f)=>a.reduce((q,x)=>q+f(x),0);
+const oclock=t=>fmt(Math.round(t/H)*H,{hour:'numeric'}),dname=k=>fmt(midnight(k)+12*H,{weekday:'short',month:'short',day:'numeric'});
+function nightRow(k){ // the night that starts on day k
+ const a=[...dayOf(k).slice(12),...dayOf(shift(k,1)).slice(0,12)].filter(x=>x.dark),known=a.filter(x=>x.all!==null);
+ if(known.length<a.length*.8)return null;
+ const runs=[];for(const x of a){if(!windy(x))continue;const l=runs[runs.length-1];if(l&&l[1]===x.t)l[1]=x.t+H;else runs.push([x.t,x.t+H])}
+ const n=tot(runs,q=>(q[1]-q[0])/H);
+ return {n,of:a.length,text:!n?'Not windy enough':n===a.length?'Windy all night':runs.slice(0,3).map(q=>q[1]-q[0]===H?`around ${oclock(q[0])}`:`${oclock(q[0])} to ${oclock(q[1])}`).join(', ')+(runs.length>3?' and a few more hours':'')};
+}
+function plan(){
+ const now=Date.now(),td=dkey(now),dawn=now<sun(midnight(td)+12*H)[0],k0=dawn?shift(td,-1):td,ul=$('nights');ul.textContent='';
+ for(const [i,label] of [[0,dawn?'The rest of tonight':'Tonight'],[1,null],[2,null],[-1,'Last night']]){
+  const k=shift(k0,i),q=nightRow(k);if(!q)continue;
+  const li=document.createElement('li'),b=document.createElement('b'),v=document.createElement('span');
+  b.textContent=i===0&&dawn?'Tonight':label??fmt(midnight(k)+12*H,{weekday:'long'})+' night';v.textContent=q.text+(q.n&&q.n<q.of?`, ${q.n} of ${q.of} dark hours`:'');if(!i)v.className='big';li.append(b,v);ul.append(li);
+ }
+ if(!ul.children.length)ul.innerHTML='<li><span>No forecast to go on yet.</span></li>';
+ const row=k=>{const a=dayOf(k),q=a.filter(x=>x.all!==null),p=Math.round(tot(q,x=>x.all)/tot(q,x=>x.use)*100),b=document.createElement('button');
+  b.className='day';b.setAttribute('aria-pressed',k===day);
+  b.innerHTML=`<small>${k===td?'Today':k===shift(td,-1)?'Yesterday':fmt(midnight(k)+12*H,{weekday:'short',day:'numeric'})}</small><span class="cells">${a.map((x,h)=>`<i class="${x.dark?'':'sun'}${x.all===null?' no':''}" title="${oclock(x.t)}: ${x.all===null?'no data':Math.round(x.all/x.use*100)+'% of county use'}" style="--f:${x.all===null?'none':windy(x)?'var(--n)':`color-mix(in oklab,var(--n) ${Math.round(5+35*Math.min(1,x.all/x.use/bar()))}%,var(--track))`}"></i>`).join('')}</span><small>${q.length>20?p+'%':''}</small>`;
+  b.setAttribute('aria-label',`${dname(k)}: ${a.filter(x=>x.dark&&windy(x)).length} dark, windy hours. Show this day hour by hour`);
+  b.onclick=()=>{day=k;plan();oneDay();$('dd').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};return b};
+ $('next').replaceChildren(...days.filter(k=>k>=td).map(row));
+ const old=days.filter(k=>k<td).reverse();$('past').replaceChildren(...old.map(row));
+}
+let hot=null;
+function readout(){const a=dayOf(day),x=a[hot??0];
+ if(hot===null){$('read').textContent='Point at or tap a bar to see that hour.';return}
+ $('read').textContent=x.all===null?`${oclock(x.t)}: no wind data for this hour.`:`${oclock(x.t)} to ${oclock(x.t+H)}: about ${num(r10(x.all))} MW, ${num(r10(x.n))} from the north and ${num(r10(x.s))} from the Altamont. That is ${Math.round(x.all/x.use*100)}% of the county’s use${x.grid?` and about ${Math.round(x.all/x.grid*100)}% of the state grid’s wind`:''}.`}
+function bars(){
+ const el=$('hours'),w=el.clientWidth,h=el.clientHeight,L=46,B=24,T=12;if(!w||!day)return;const a=dayOf(day),top=1500,Y=m=>h-B-(h-B-T)*m/top,W1=(w-L)/24;
+ let g='';for(const [i,x] of a.entries())if(x.dark)g+=`<rect x="${L+i*W1}" y="${T}" width="${W1+.5}" height="${h-B-T}" fill="var(--track)"/>`;
+ g+=[0,500,1000,1500].map(m=>`<path d="M${L} ${Y(m)}H${w}" stroke="var(--line)"/><text x="${L-8}" y="${Y(m)+4}" text-anchor="end">${num(m)}</text>`).join('');
+ const bw=Math.min(24,W1-2),top4=(x,y,ht,c)=>{const q=Math.min(4,ht,bw/2);return ht<.5?'':`<path d="M${x} ${y+ht}V${y+q}q0 ${-q} ${q} ${-q}h${bw-2*q}q${q} 0 ${q} ${q}V${y+ht}Z" fill="${c}"/>`};
+ for(const [i,x] of a.entries()){if(x.all===null)continue;const X=L+i*W1+(W1-bw)/2,yn=Y(x.n),ys=Y(x.all),gap=yn-ys>4?2:0;
+  g+=`<g opacity="${hot===null||hot===i?1:.55}">${gap?`<rect x="${X}" y="${yn}" width="${bw}" height="${Y(0)-yn}" fill="var(--n)"/>`+top4(X,ys,yn-ys-gap,'var(--s)'):top4(X,yn,Y(0)-yn,'var(--n)')}</g>`}
+ const u=a.map((x,i)=>`${(L+(i+.5)*W1).toFixed(1)} ${Y(x.use).toFixed(1)}`).join('L');
+ for(const k of ['stroke="var(--bg)" stroke-width="4.5"','stroke="var(--ink)" stroke-width="2.2" stroke-dasharray="7 4"'])g+=`<path d="M${u}" fill="none" ${k}/>`;
+ for(const i of w<520?[0,6,12,18]:[0,3,6,9,12,15,18,21])g+=`<text x="${L+(i+.5)*W1}" y="${h-6}" text-anchor="middle">${i?i===12?'noon':(i%12||12)+(i<12?' AM':' PM'):'12 AM'}</text>`;
+ el.innerHTML=g;
+}
+function oneDay(){
+ hot=null;const a=dayOf(day),q=a.filter(x=>x.all!==null),td=dkey(Date.now()),past=day<td,i=days.indexOf(day);
+ $('dh').textContent=(day===shift(td,-1)?'Yesterday':day===td?'Today':dname(day))+', hour by hour';
+ $('prev').disabled=i<=0;$('foll').disabled=i>=days.length-1;for(const b of ['prev','foll'])$(b).style.opacity=$(b).disabled?.35:1;
+ if(!q.length){$('ds').textContent='No wind data for this day.';$('tb').textContent='';bars();readout();return}
+ const mwh=tot(q,x=>x.all),best=q.reduce((m,x)=>x.all>m.all?x:m),dk=a.filter(x=>x.dark),good=dk.filter(windy).length,gq=q.filter(x=>x.grid),full=q.length===24;
+ $('ds').textContent=`${past?'These farms made':'These farms should make'} about ${num(Math.round(mwh/100)*100)} megawatt-hours${full?'':` in the ${q.length} hours with data`}, ${Math.round(mwh/tot(q,x=>x.use)*100)}% of what Contra Costa ${past?'used':'uses'} in that time. The windiest hour ${past?'was':'looks to be'} around ${oclock(best.t)}, and ${good===dk.length?`all ${good}`:good?`${good} of the ${dk.length}`:`none of the ${dk.length}`} dark hours ${past?'were':'look'} windy enough to charge.`+(gq.length>=20?` That is about ${Math.round(tot(gq,x=>x.all)/tot(gq,x=>x.grid)*100)}% of all the wind power on the state grid.`:past?' The state grid’s wind total for this day isn’t in yet.':'');
+ $('dn').textContent=midnight(day)<READ?`Based on wind measured at two airports${midnight(day)+DAY>READ+H?' until '+oclock(READ)+', then on the forecast':''}, so it is rougher than days kept from the forecast.`:past?'Based on the newest wind forecast made before each hour.':'Based on the latest wind forecast.';
+ $('tb').innerHTML=`<tr><th>Hour</th><th>North, MW</th><th>Altamont, MW</th><th>Total</th><th>Share of county use</th><th>Share of state grid wind</th></tr>`+a.map(x=>`<tr><td>${oclock(x.t)}${x.dark?', dark':''}</td>`+(x.all===null?'<td>–</td>'.repeat(5):`<td>${num(r10(x.n))}</td><td>${num(r10(x.s))}</td><td>${num(r10(x.all))}</td><td>${Math.round(x.all/x.use*100)}%</td><td>${x.grid?Math.round(x.all/x.grid*100)+'%':'–'}</td>`)+'</tr>').join('');
+ bars();readout();
+}
+function share(){
+ const k=Object.keys(GRID).sort().reverse().find(d=>dayOf(d).filter(x=>x.grid&&x.all!==null).length>=20);if(!k){$('cat').textContent='The state grid’s hourly wind total has not come in yet.';$('cab').hidden=true;return}
+ const a=dayOf(k).filter(x=>x.grid&&x.all!==null),f=tot(a,x=>x.all)/a.length,g=tot(a,x=>x.grid)/a.length,hs=a.map(x=>x.all/x.grid*100);
+ $('cap').textContent=Math.round(f/g*100)+'%';
+ $('cat').textContent=`On ${fmt(midnight(k)+12*H,{weekday:'long',month:'long',day:'numeric'})}, these 17 farms made about ${Math.round(f/g*100)}% of all the wind power on the state grid. By the hour it ran from ${Math.round(Math.min(...hs))}% to ${Math.round(Math.max(...hs))}%.`;
+ $('caf').textContent=`about ${num(r10(f))} MW`;$('cag').textContent=num(r10(g))+' MW';$('cafb').style.width=Math.min(100,f/g*100)+'%';
+ const av=[...new Set(Object.keys(GRID))].map(d=>dayOf(d).filter(x=>x.grid&&x.all!==null)).filter(x=>x.length>=20);
+ $('can').textContent=`The state grid (CAISO) covers most of California. Its wind total is measured, and these farms’ part is this page’s estimate. On a typical day the share should be nearer 10% to 14%: these farms average ${num(r10(YEAR))} MW over a year, and all the wind on the grid averaged roughly 3,000 to 3,800 MW in December 2026.`+(av.length>1?` Over the ${av.length} days on this page so far, it is about ${Math.round(tot(av.flat(),x=>x.all)/tot(av.flat(),x=>x.grid)*100)}%.`:'');
+}
+const pick=$('pick');
+pick.addEventListener('input',()=>{sel=start+pick.value*9e5;paint()});
+$('now').addEventListener('click',()=>{sel=null;paint()});
+$('bar').addEventListener('change',()=>{plan();const h=hot;oneDay();hot=h;bars();readout()});
+$('prev').addEventListener('click',()=>{day=days[days.indexOf(day)-1];plan();oneDay()});
+$('foll').addEventListener('click',()=>{day=days[days.indexOf(day)+1];plan();oneDay()});
+for(const e of ['pointermove','pointerdown'])$('hours').addEventListener(e,v=>{const b=$('hours').getBoundingClientRect(),i=Math.floor((v.clientX-b.left-46)/((b.width-46)/24));if(i<0||i>23||i===hot)return;hot=i;bars();readout()});
+$('hours').addEventListener('pointerleave',v=>{if(v.pointerType==='mouse'){hot=null;bars();readout()}});
+for(const e of document.querySelectorAll('.scale'))e.innerHTML='<span></span><div>'+[0,3,6,9,12,15,18,21,24].map(h=>`<span${h%6?' class="w"':''} style="--x:${h/.24}%">${h===12?'noon':(h%12||12)+(h%24<12?' AM':' PM')}</span>`).join('')+'</div><span></span>';
+const get=f=>fetch(f).then(r=>{if(!r.ok)throw 0;return r.json()}),maybe=f=>get(f).catch(()=>null);
+const back=Array.from({length:16},(_,i)=>shift(dkey(Date.now()),1-i));
+// a hosted copy keeps everything in one data.json; its newest version sits at the address in this tag
+const src=document.querySelector('meta[name="wind-data"]')?.content;
+const files=()=>Promise.all([get('load.json'),maybe('readings.json'),Promise.all(back.map(k=>maybe(`wind-${k}.json`))).then(a=>a.reverse()),Promise.all(back.map(k=>maybe(`caiso-${k}.json`)))]);
+const bundle=async()=>{const d=await maybe(src)??await get('data.json');return [d.load,d.readings,d.wind,d.caiso]};
+(src?bundle():files()).then(([l,rd,ws,cs])=>{
+ for(const r of l)LOAD[r.day]=r.pge_mw;
+ $('lw').textContent=['from','to'].map(k=>fmt(Date.parse(l[0][k]+'T20:00Z'),{month:'short',day:'numeric'})).join(' to ');
+ const good=a=>Array.isArray(a)&&a.length>0&&a.every(x=>typeof x==='number'&&x>=0&&x<120),ids=[...new Set(FARMS.map(f=>f.wind))],latest={};
+ for(const id of ids)W[id]=new Map();
+ if(rd&&good(rd.north)&&good(rd.south)){const a=Date.parse(rd.start);READ=a+(rd.north.length-1)*H;for(const id of ids){const v=FARMS.find(f=>f.wind===id).group==='n'?rd.north:rd.south;v.forEach((x,i)=>W[id].set(a+i*H,x))}}
+ // newer forecasts replace older ones from their first hour on; earlier hours stay as they were
+ for(const d of ws.filter(Array.isArray))for(const r of d){const a=Date.parse(r.start),i=Date.parse(r.issued);if(!W[r.id]||!good(r.mph)||!(a>0)||!(i>0)||a%H)continue;r.mph.forEach((x,j)=>W[r.id].set(a+j*H,x));latest[r.id]={a,i}}
+ if(ids.some(i=>!latest[i]))throw 0;
+ for(const c of cs)if(c&&Array.isArray(c.wind)&&c.wind.length===24)GRID[c.date]=c.wind;
+ issued=Math.min(...ids.map(i=>latest[i].i));end=Math.min(...ids.map(i=>Math.max(...W[i].keys())));
+ const nowH=Math.floor(Date.now()/H)*H;start=Math.max(...ids.map(i=>latest[i].a));if(nowH<start&&has(nowH))start=nowH;
+ const first=Math.max(...ids.map(i=>Math.min(...W[i].keys())));for(let k=dkey(first);midnight(k)<end;k=shift(k,1))if(k>=back[15]&&dayOf(k).filter(x=>x.all!==null).length>=6)days.push(k);
+ $('old').hidden=!READ||dkey(READ)<days[0];
+ const y=shift(dkey(Date.now()),-1);day=days.includes(y)?y:days[days.length-1];
+ pick.min=0;pick.max=(end-start)/9e5;pick.step=1;
+ $('src').textContent=`National Weather Service hourly forecast, issued ${clock(issued)}, running through ${clock(end)}.`;
+ paint();plan();oneDay();share();setInterval(()=>{if(sel===null)paint()},6e4);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sel===null)paint()});
+ const ro=new ResizeObserver(()=>{chart(sel??Date.now());bars()});ro.observe($('draw'));ro.observe($('hours'));
+}).catch(()=>{$('total').textContent='No estimate';$('say').textContent='The wind data did not load. Try opening the page again.'});
+}
+</script></body></html>
